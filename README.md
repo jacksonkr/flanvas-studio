@@ -1,0 +1,75 @@
+# Flanvas Studio
+
+A web-based animation editor in the spirit of the classic Flash authoring tool: draw vector art, animate it on a timeline, script keyframes, and do it together with other people in real time. It runs entirely in the browser on [Flanvas](https://github.com/jacksonkr/Flanvas), a JavaScript and canvas take on ActionScript's display list.
+
+**Try it:** https://jacksonkr.github.io/flanvas-studio/
+
+It's free to run and free to use: no accounts, no build step, and no server of its own.
+
+## What it does
+
+- **Drawing:** rectangle, oval, line and pencil tools, with fill and stroke colors and stroke width. Select, move, scale and rotate with handles (Shift constrains), nudge with the arrow keys, and drop images onto the stage.
+- **Timeline:** layers (show/hide, lock, reorder by dragging, mask and guide layers), frames and keyframes (F5, F6, F7, Shift+F5, Shift+F6), drag keyframes to move them, frame labels, and play in the editor.
+- **Tweens:** classic motion tweens (position, scale, rotation, skew, alpha) with easing, and shape tweens between drawn shapes.
+- **Symbols:** convert a selection to a movie clip symbol (F8), double-click to edit its own timeline, a library panel to drag symbols, images and imported assets onto the stage, and linkage names for code.
+- **Scripts:** each keyframe has a JavaScript frame script (F9) that runs when the playhead enters the frame, with `this` as the timeline and `flanvas`, `stage` and `root` in scope. **Preview** (Ctrl+Enter) runs the movie with its scripts in a sandboxed frame and shows its console.
+- **Collaboration:** **Share** gives you a link. Everyone who opens it edits the same document live, with each other's pointers on the stage. Undo only undoes your own changes.
+- **Files:** documents save in your browser automatically (IndexedDB). You can save a copy as `.flanvas.json`, export a single-file HTML page that plays the movie anywhere, or export the compiled movie (the `flanvas-swf` JSON format the Flanvas player reads).
+
+### Opening Flash files and the Flanvas demos
+
+- **SWF files** open as editable documents, via File → Open or by dropping them on the window. Every depth becomes a layer, a keyframe starts wherever something changes, movie clips become symbols, and masks become mask layers. Shapes, morph shapes, bitmaps, text, fonts, buttons and sounds come in as library items. Compiled ActionScript 1/2 keeps running (Flanvas interprets it) but can't be edited. Converting the 133 SWFs in the test corpus and playing them back gives identical results frame by frame.
+- **The Flanvas demos:** every page and SWF in `Flanvas/examples` is under **Samples** in the start screen. The JavaScript demos open with their code as frame 1's script, keep their libraries (such as Tweener), and run in Preview; anything you draw on the timeline plays on top.
+
+You can link straight to a sample: `…/flanvas-studio/#sample=masks.swf` or `#sample=charting.html`.
+
+## How collaboration works without a server
+
+- **Introductions:** browsers find each other through [Trystero](https://github.com/dmotz/trystero), which passes WebRTC connection details through public [Nostr](https://nostr.com/) relays and, as a second route, public BitTorrent WebSocket trackers. Both routes are free and run by other people. The room key encrypts this exchange.
+- **Editing:** after that, browsers connect directly (WebRTC data channels, encrypted). The document is a [Yjs](https://yjs.dev/) CRDT, so simultaneous edits merge without conflicts and anyone can go offline and rejoin.
+- **The link:** the room id and key are in the `#fragment`, which browsers never send to any server. Anyone with the link can edit, so share it only with people you trust.
+- **Limits:**
+  - At least one person who has the document must be online for a newcomer to receive it. Everyone keeps a full copy in their own browser.
+  - Connections use public STUN servers and no TURN relay, so some strict corporate or mobile networks can't connect directly.
+
+## Running it locally
+
+It's plain HTML and ES modules. Check out this repo next to a Flanvas checkout:
+
+```
+git/
+  Flanvas/          https://github.com/jacksonkr/Flanvas
+  flanvas-studio/   this repo
+```
+
+Then run `npm start` (Node, no install needed) and open http://localhost:8765/flanvas-studio/. The editor loads the Flanvas runtime from `../Flanvas/`, which is also how GitHub Pages serves the two repos side by side. To use a different copy, add `?flanvas=<url-of-a-Flanvas-checkout>`.
+
+`npm test` runs the Node tests:
+- the document model, tweens and frame editing;
+- sync between two peers over an in-memory network;
+- SWF import round trips. Set `EXTRA_SWFS` to a list of `.swf` paths to round-trip more files.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `src/model.js` | The document schema in Yjs, and timeline edits (frames, keyframes, layers) |
+| `src/compile.js` | Document → `flanvas-swf` movie: layers to depths, tweens expanded per frame, scripts to actions |
+| `src/import-swf.js` | Parsed SWF → document |
+| `src/import-page.js` | Flanvas JavaScript page → document |
+| `src/player-html.js` | Standalone player page, for Preview and Export HTML |
+| `src/collab.js` | Trystero rooms, Yjs sync, presence |
+| `src/editor/` | Stage, timeline and panels |
+| `src/app.js` | Menus, tools, keyboard shortcuts, files, sharing |
+| `vendor/` | Prebuilt bundle of Yjs, y-indexeddb and Trystero (see `vendor/README.md`) |
+
+## Not yet
+
+- Editing points and curves of existing shapes (shapes can be moved, transformed and recolored, not reshaped).
+- Gradient fills in the drawing tools (imported gradients work).
+- Text and button authoring (imported ones work).
+- Sound authoring (imported sounds play).
+- Editing imported ActionScript.
+- Onion skinning.
+
+License: MIT

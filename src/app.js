@@ -1,0 +1,701 @@
+/**
+ * Flanvas Studio: wires the editor together (menus, tools, keyboard, files, preview, sharing).
+ */
+import { FLANVAS, loadRuntime } from './runtime.js';
+import { Store, recentDocs, forget } from './editor/store.js';
+import * as M from './model.js';
+import * as G from './geom.js';
+import { compile } from './compile.js';
+import { importSwf } from './import-swf.js';
+import { importPage } from './import-page.js';
+import { buildPlayerHtml, RUNTIME_FILES } from './player-html.js';
+import { SAMPLES } from './samples.js';
+import { escapeHtml } from './editor/timeline-view.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+
+await loadRuntime();
+const [{ StageView }, { TimelineView }, { LibraryPanel, PropertiesPanel, ScriptPanel, restyle }, collab] = await Promise.all([
+	import('./editor/stage-view.js'), import('./editor/timeline-view.js'), import('./editor/panels.js'), import('./collab.js')
+]);
+
+const store = new Store();
+const listeners = new Map();
+const ui = {
+	on(ev, fn) { (listeners.get(ev) || listeners.set(ev, []).get(ev)).push(fn); },
+	emit(ev, d) { for (const fn of listeners.get(ev) || []) fn(d); },
+	rendered() { ui.emit('rendered'); },
+	toast, menu,
+	enterTimeline(id) {
+		if (!store.timelines.get(id)) return;
+		ui.stopPlaying();
+		const path = store.state.path || [];
+		store.state.path = path.concat(store.state.timeline);
+		switchTimeline(id);
+	},
+	exitTimeline(to) {
+		const path = store.state.path || [];
+		if (!path.length) return;
+		const i = to === undefined ? path.length - 1 : path.indexOf(to);
+		const target = path[i];
+		store.state.path = path.slice(0, i);
+		switchTimeline(target);
+	},
+	togglePlay, stopPlaying, preview, focusScript: () => script.focus(), showPanel,
+	cursorMoved(p) { if (room) room.share(Object.assign({}, collab.me(), p || {}, { frame: store.state.frame })); },
+	titleChanged() { document.title = (store.meta.get('title') || 'Untitled') + ' · Flanvas Studio'; $('#doc-title').textContent = store.meta.get('title') || 'Untitled'; }
+};
+
+function switchTimeline(id) {
+	store.state.timeline = id;
+	store.state.layerId = null;
+	store.ensureLayer();
+	store.set({ timeline: id, frame: 0, selection: [], layerId: store.state.layerId });
+	breadcrumbs();
+}
+
+const stage = ui.stage = new StageView(store, $('#stage'), ui);
+const timeline = new TimelineView(store, $('#timeline'), ui);
+new LibraryPanel(store, $('#library'), ui);
+new PropertiesPanel(store, $('#properties'), ui);
+const script = new ScriptPanel(store, $('#script'), ui);
+let room = null;
+
+/* ------------------------------------------------------------------------------------------ */
+/* actions                                                                                    */
+
+const actions = ui.actions = {
+	insertFrame() { store.transact((Y) => M.insertFrame(Y, store.layer(), store.state.frame)); },
+	removeFrame() { store.transact((Y) => M.removeFrame(Y, store.layer(), store.state.frame)); },
+	insertKeyframe(blank) { if (store.layer()) store.transact((Y) => M.insertKeyframe(Y, store.layer(), store.state.frame, blank)); store.set({}); },
+	clearKeyframe() { store.transact((Y) => M.clearKeyframe(Y, store.layer(), store.state.frame)); },
+	tween(kind) {
+		const layer = store.layer();
+		if (!layer) return;
+		store.transact((Y) => {
+			const a = M.activeKeyframe(layer, store.state.frame);
+			if (!a) return;
+			a.kf.set('tween', kind);
+			if (kind === 'none') return;
+			const kfs = layer.get('keyframes');
+			if (a.index + 1 >= kfs.length) {
+				// a tween needs somewhere to go: add an end keyframe
+				const start = a.kf.get('frame');
+				let end = layer.get('frames') - 1;
+				if (end <= start) end = Math.max(store.state.frame, start + 23);
+				M.insertKeyframe(Y, layer, end, false);
+			}
+		});
+		if (kind === 'shape') {
+			const a = M.activeKeyframe(layer, store.state.frame);
+			const shapes = Array.from(a.kf.get('elements').values()).filter(e => (store.chars.get(e.char) || {}).type === 'shape');
+			if (!shapes.length) toast('Shape tweens work on drawn shapes (not symbols)');
+		}
+		store.set({});
+	},
+	deleteSelection() {
+		const items = stage.selectedItems();
+		if (!items.length) return;
+		store.transact(() => {
+			for (const it of items) {
+				const a = M.activeKeyframe(store.layer(it.layerId), store.state.frame);
+				if (a) a.kf.get('elements').delete(it.elementId);
+			}
+		});
+		store.select([]);
+	},
+	selectAll() {
+		store.select(stage.instances.filter(i => stage.selectable(i)).map(i => i.elementId));
+	},
+	nudge(dx, dy) {
+		const items = stage.selectedItems();
+		if (items.length) stage.commitMatrices(items, m => [m[0], m[1], m[2], m[3], m[4] + dx, m[5] + dy]);
+	},
+	arrange(front) {
+		const items = stage.selectedItems();
+		if (!items.length) return;
+		store.transact(() => {
+			for (const it of items) {
+				const a = M.activeKeyframe(store.layer(it.layerId), store.state.frame);
+				const els = a.kf.get('elements');
+				const zs = Array.from(els.values()).map(e => e.z || 0);
+				const el = els.get(it.elementId);
+				els.set(el.id, Object.assign({}, el, { z: front ? Math.max(...zs) + 1 : Math.min(...zs) - 1 }));
+			}
+		});
+	},
+	copy(cut) {
+		const items = stage.selectedItems();
+		if (!items.length) return;
+		const els = items.map(it => stage.elementOf(it)).filter(Boolean);
+		const chars = {};
+		const collect = (id) => {
+			if (chars[id] || !store.chars.get(id)) return;
+			chars[id] = store.chars.get(id);
+			const tl = store.timelines.get(id);
+			if (tl) { chars[id] = Object.assign({}, chars[id], { timeline: tl.toJSON() }); for (const l of tl.toJSON().layers) for (const k of l.keyframes) for (const e of Object.values(k.elements)) collect(e.char); }
+		};
+		for (const e of els) collect(e.char);
+		clipboard = { els, chars, doc: store.docId };
+		try { localStorage.setItem('flanvas-studio:clipboard', JSON.stringify(clipboard)); } catch (e) { /* too big */ }
+		if (cut) actions.deleteSelection();
+	},
+	paste(inPlace) {
+		let clip = clipboard;
+		try { clip = JSON.parse(localStorage.getItem('flanvas-studio:clipboard')) || clip; } catch (e) { /* use memory */ }
+		if (!clip || !stage.canDraw()) return;
+		const ids = store.transact((Y) => {
+			if (clip.doc !== store.docId) {
+				for (const [id, ch] of Object.entries(clip.chars)) {
+					if (store.chars.has(id)) continue;
+					const { timeline: tl, ...rest } = ch;
+					store.chars.set(id, rest);
+					if (tl) store.timelines.set(id, M.toYTimeline(Y, tl));
+				}
+			}
+			const kf = M.editableKeyframe(Y, store.layer(), store.state.frame);
+			let z = M.nextZ(kf);
+			const off = inPlace || clip.doc !== store.docId ? 0 : 10;
+			return clip.els.map(e => {
+				const n = Object.assign({}, e, { id: M.uid('e'), z: z++, matrix: [...e.matrix.slice(0, 4), e.matrix[4] + off, e.matrix[5] + off] });
+				const ch = store.chars.get(n.char);
+				if (ch && ch.inline) { const c = M.uid('s'); store.chars.set(c, ch); n.char = c; }
+				M.setElement(kf, n);
+				return n.id;
+			});
+		});
+		store.select(ids);
+	},
+	duplicate() { actions.copy(false); actions.paste(false); },
+	convertToSymbol() {
+		const items = stage.selectedItems();
+		if (!items.length) { toast('Select something on the stage first'); return; }
+		const name = prompt('Symbol name', 'Symbol ' + (Array.from(store.chars.values()).filter(c => c.type === 'symbol').length + 1));
+		if (!name) return;
+		const b = stage.selectionBounds();
+		const cx = Math.round(b.x + b.w / 2), cy = Math.round(b.y + b.h / 2);
+		const ordered = stage.instances.filter(i => items.includes(i));
+		const id = store.transact((Y) => {
+			const els = {};
+			ordered.forEach((it, z) => {
+				const a = M.activeKeyframe(store.layer(it.layerId), store.state.frame);
+				const el = a.kf.get('elements').get(it.elementId);
+				a.kf.get('elements').delete(it.elementId);
+				els[el.id] = Object.assign({}, el, { z, matrix: [...el.matrix.slice(0, 4), el.matrix[4] - cx, el.matrix[5] - cy] });
+			});
+			const sid = M.uid('sym');
+			store.chars.set(sid, { type: 'symbol', kind: 'movieclip', name });
+			store.timelines.set(sid, M.toYTimeline(Y, { layers: [M.plainLayer('Layer 1', 1, [M.plainKeyframe(0, els)])] }));
+			const kf = M.editableKeyframe(Y, store.layer(ordered[ordered.length - 1].layerId), store.state.frame);
+			const e = { id: M.uid('e'), char: sid, z: M.nextZ(kf), matrix: [1, 0, 0, 1, cx, cy] };
+			M.setElement(kf, e);
+			return e.id;
+		});
+		store.select([id]);
+		toast(`Made symbol “${name}”. Double-click it to edit its own timeline.`);
+	},
+	duplicateSymbol(id) {
+		store.transact((Y) => {
+			const sid = M.uid('sym');
+			const ch = store.chars.get(id);
+			store.chars.set(sid, Object.assign({}, ch, { name: ch.name + ' copy', linkage: undefined }));
+			store.timelines.set(sid, M.toYTimeline(Y, JSON.parse(JSON.stringify(store.timelines.get(id).toJSON()))));
+		});
+	},
+	deleteChar(id) {
+		const used = [];
+		for (const [tid, tl] of Object.entries(M.toPlain(store.ydoc).timelines)) for (const l of tl.layers) for (const k of l.keyframes) for (const e of Object.values(k.elements)) if (e.char === id) used.push(tid);
+		if (used.length && !confirm(`This is used ${used.length} time(s). Delete it and remove those instances?`)) return;
+		store.transact(() => {
+			for (const tl of store.timelines.values()) for (const l of tl.get('layers').toArray()) for (const k of l.get('keyframes').toArray()) {
+				for (const [eid, e] of Array.from(k.get('elements').entries())) if (e.char === id) k.get('elements').delete(eid);
+			}
+			store.chars.delete(id);
+			store.timelines.delete(id);
+		});
+		if (store.state.timeline === id || (store.state.path || []).includes(id)) { store.state.path = []; switchTimeline('main'); }
+	},
+	placeChar(id, x, y) {
+		if (!stage.canDraw()) return;
+		const ch = store.chars.get(id);
+		if (x === undefined) { x = store.meta.get('width') / 2; y = store.meta.get('height') / 2; if (store.state.timeline !== 'main') x = y = 0; }
+		let mx = x, my = y;
+		if (ch.type === 'bitmap') { mx -= ch.width / 2; my -= ch.height / 2; }
+		const eid = store.transact((Y) => {
+			const kf = M.editableKeyframe(Y, store.layer(), store.state.frame);
+			const e = { id: M.uid('e'), char: id, z: M.nextZ(kf), matrix: [1, 0, 0, 1, Math.round(mx), Math.round(my)] };
+			M.setElement(kf, e);
+			return e.id;
+		});
+		store.set({ tool: 'select' });
+		store.select([eid]);
+	},
+	async addImage(file, x, y) {
+		const bytes = new Uint8Array(await file.arrayBuffer());
+		const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('not an image')); i.src = URL.createObjectURL(file); });
+		const id = M.uid('bmp');
+		store.transact(() => store.chars.set(id, { type: 'bitmap', name: file.name, width: img.naturalWidth, height: img.naturalHeight, image: { mime: file.type || 'image/png', data: { $b64: toB64(bytes) } } }));
+		actions.placeChar(id, x, y);
+	}
+};
+let clipboard = null;
+
+/* ------------------------------------------------------------------------------------------ */
+/* toolbar                                                                                    */
+
+const TOOLS = [['select', 'V', 'Select / transform (V)'], ['rect', 'R', 'Rectangle (R)'], ['oval', 'O', 'Oval (O)'], ['line', 'N', 'Line (N)'], ['pencil', 'Y', 'Pencil (Y)'], ['hand', 'H', 'Hand (H) — or hold Space']];
+const TOOL_ICON = { select: '➚', rect: '▭', oval: '◯', line: '╲', pencil: '✎', hand: '✋' };
+$('#tools').innerHTML = TOOLS.map(([t, k, title]) => `<button data-tool="${t}" title="${title}">${TOOL_ICON[t]}</button>`).join('') + `
+	<div class="sep"></div>
+	<label class="swatch" title="Stroke color"><input type="color" id="stroke-color"><span>Stroke</span></label>
+	<button id="stroke-on" class="mini" title="Stroke on / off"></button>
+	<input id="stroke-width" type="number" min="0.5" max="100" step="0.5" title="Stroke width">
+	<label class="swatch" title="Fill color"><input type="color" id="fill-color"><span>Fill</span></label>
+	<button id="fill-on" class="mini" title="Fill on / off"></button>
+	<div class="sep"></div>
+	<button data-zoom="in" title="Zoom in (Ctrl +)">＋</button><button data-zoom="fit" title="Fit (Ctrl 0)" id="zoom-label">100%</button><button data-zoom="out" title="Zoom out (Ctrl −)">－</button>`;
+for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => store.set({ tool: b.dataset.tool });
+for (const b of document.querySelectorAll('[data-zoom]')) b.onclick = () => zoom(b.dataset.zoom);
+function zoom(how) { if (how === 'fit') stage.fit(); else stage.setZoom(stage.view.zoom * (how === 'in' ? 1.25 : 0.8)); }
+const restyleSelection = (key, v) => {
+	const items = stage.selectedItems();
+	if (!items.length) return;
+	store.transact(() => { for (const it of items) { const el = stage.elementOf(it); if (el) restyle(store, el.char, key, v); } });
+};
+$('#fill-color').oninput = (e) => { store.set({ fill: e.target.value }); restyleSelection('fill', e.target.value); };
+$('#stroke-color').oninput = (e) => { store.set({ stroke: e.target.value }); restyleSelection('stroke', e.target.value); };
+$('#stroke-width').onchange = (e) => { const v = parseFloat(e.target.value); if (v > 0) { store.set({ strokeWidth: v }); restyleSelection('strokeWidth', v); } };
+$('#stroke-width').onkeydown = (e) => e.stopPropagation();
+$('#fill-on').onclick = () => store.set({ fillOn: !store.state.fillOn });
+$('#stroke-on').onclick = () => store.set({ strokeOn: !store.state.strokeOn });
+function syncToolbar() {
+	const s = store.state;
+	for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('active', b.dataset.tool === s.tool);
+	$('#fill-color').value = s.fill; $('#stroke-color').value = s.stroke; $('#stroke-width').value = s.strokeWidth;
+	$('#fill-on').textContent = s.fillOn ? 'on' : 'off'; $('#fill-on').classList.toggle('off', !s.fillOn);
+	$('#stroke-on').textContent = s.strokeOn ? 'on' : 'off'; $('#stroke-on').classList.toggle('off', !s.strokeOn);
+	$('#zoom-label').textContent = Math.round(stage.view.zoom * 100) + '%';
+	$('#btn-play').textContent = s.playing ? '■ Stop' : '▶ Play';
+	$('#timeline [data-act=play]').textContent = s.playing ? '■' : '▶';
+}
+store.on('state', syncToolbar);
+syncToolbar();
+
+function breadcrumbs() {
+	const path = (store.state.path || []).concat(store.state.timeline);
+	$('#crumbs').innerHTML = path.map((id, i) => {
+		const name = id === 'main' ? 'Scene 1' : (store.chars.get(id) || {}).name || id;
+		return i < path.length - 1 ? `<a href="#" data-tl="${escapeHtml(id)}">${escapeHtml(name)}</a> › ` : `<b>${escapeHtml(name)}</b>`;
+	}).join('');
+	for (const a of document.querySelectorAll('#crumbs a')) a.onclick = (e) => { e.preventDefault(); ui.exitTimeline(a.dataset.tl); };
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* menus                                                                                      */
+
+const MENUS = {
+	File: () => [
+		['New document', () => newDoc()],
+		['Open file… (.swf, .html, .flanvas.json)', () => pickFile()],
+		['Open sample…', () => showWelcome('samples')],
+		['Recent documents…', () => showWelcome('recent')],
+		null,
+		['Save a copy to file  (Ctrl+S)', () => saveFile()],
+		['Export HTML page', () => exportHtml()],
+		['Export movie JSON (flanvas-swf)', () => exportMovie()],
+		null,
+		['Import image to stage…', () => pickFile('image/*', (f) => actions.addImage(f))]
+	],
+	Edit: () => [
+		['Undo  (Ctrl+Z)', () => store.undo && store.undo.undo(), false, !store.undo || !store.undo.canUndo()],
+		['Redo  (Ctrl+Shift+Z)', () => store.undo && store.undo.redo(), false, !store.undo || !store.undo.canRedo()],
+		null,
+		['Cut  (Ctrl+X)', () => actions.copy(true)], ['Copy  (Ctrl+C)', () => actions.copy(false)],
+		['Paste  (Ctrl+V)', () => actions.paste(false)], ['Paste in place  (Ctrl+Shift+V)', () => actions.paste(true)],
+		['Duplicate  (Ctrl+D)', () => actions.duplicate()], ['Delete  (Del)', () => actions.deleteSelection()],
+		null,
+		['Select all  (Ctrl+A)', () => actions.selectAll()]
+	],
+	Modify: () => [
+		['Convert to symbol  (F8)', () => actions.convertToSymbol()],
+		['Bring to front', () => actions.arrange(true)], ['Send to back', () => actions.arrange(false)],
+		null,
+		['Insert frame  (F5)', () => actions.insertFrame()], ['Remove frame  (Shift+F5)', () => actions.removeFrame()],
+		['Insert keyframe  (F6)', () => actions.insertKeyframe(false)], ['Insert blank keyframe  (F7)', () => actions.insertKeyframe(true)],
+		['Clear keyframe  (Shift+F6)', () => actions.clearKeyframe()],
+		['Create motion tween', () => actions.tween('motion')], ['Create shape tween', () => actions.tween('shape')], ['Remove tween', () => actions.tween('none')]
+	],
+	Help: () => [
+		['Keyboard shortcuts', () => showHelp()],
+		['About Flanvas Studio', () => showHelp(true)],
+		['Flanvas on GitHub', () => window.open('https://github.com/jacksonkr/Flanvas', '_blank', 'noopener')]
+	]
+};
+$('#menubar').innerHTML = Object.keys(MENUS).map(m => `<button data-menu="${m}">${m}</button>`).join('');
+for (const b of document.querySelectorAll('[data-menu]')) b.onclick = () => { const r = b.getBoundingClientRect(); menu(r.left, r.bottom, MENUS[b.dataset.menu]()); };
+$('#btn-play').onclick = () => togglePlay();
+$('#btn-preview').onclick = () => preview();
+$('#btn-share').onclick = () => share();
+
+function menu(x, y, items) {
+	closeMenu();
+	const el = document.createElement('div');
+	el.className = 'menu';
+	el.innerHTML = items.map((it, i) => it ? `<button data-i="${i}"${it[2] ? ' class="checked"' : ''}${it[3] ? ' disabled' : ''}>${escapeHtml(it[0])}</button>` : '<hr>').join('');
+	document.body.appendChild(el);
+	const r = el.getBoundingClientRect();
+	el.style.left = Math.min(x, innerWidth - r.width - 4) + 'px';
+	el.style.top = Math.min(y, innerHeight - r.height - 4) + 'px';
+	for (const b of el.querySelectorAll('button')) b.onclick = () => { closeMenu(); items[+b.dataset.i][1](); };
+	setTimeout(() => addEventListener('pointerdown', outside, true));
+	function outside(e) { if (!el.contains(e.target)) closeMenu(); }
+	closeMenu.current = () => { el.remove(); removeEventListener('pointerdown', outside, true); };
+}
+function closeMenu() { if (closeMenu.current) { closeMenu.current(); closeMenu.current = null; } }
+
+function toast(text, ms = 3200) {
+	const el = document.createElement('div');
+	el.className = 'toast';
+	el.textContent = text;
+	$('#toasts').appendChild(el);
+	setTimeout(() => el.classList.add('gone'), ms);
+	setTimeout(() => el.remove(), ms + 400);
+}
+
+function showPanel(name) {
+	for (const t of document.querySelectorAll('[data-panel]')) t.classList.toggle('active', t.dataset.panel === name);
+	for (const p of document.querySelectorAll('.panel')) p.classList.toggle('hidden', p.id !== name);
+}
+for (const t of document.querySelectorAll('[data-panel]')) t.onclick = () => showPanel(t.dataset.panel);
+
+/* ------------------------------------------------------------------------------------------ */
+/* playing in the editor                                                                      */
+
+let playTimer = null;
+function togglePlay() { if (store.state.playing) stopPlaying(); else startPlaying(); }
+function startPlaying() {
+	if (!store.isReady()) return;
+	store.set({ playing: true, selection: [] });
+	let last = performance.now(), acc = 0;
+	const tick = (now) => {
+		if (!store.state.playing) return;
+		acc += now - last; last = now;
+		const step = 1000 / (store.meta.get('fps') || 24);
+		if (acc >= step) {
+			acc %= step;
+			const len = M.timelineLength(store.timeline);
+			store.set({ frame: (store.state.frame + 1) % len });
+		}
+		playTimer = requestAnimationFrame(tick);
+	};
+	playTimer = requestAnimationFrame(tick);
+}
+function stopPlaying() { if (playTimer) cancelAnimationFrame(playTimer); playTimer = null; if (store.state.playing) store.set({ playing: false }); }
+
+/* ------------------------------------------------------------------------------------------ */
+/* preview and export                                                                         */
+
+function preview() {
+	if (!store.isReady()) return;
+	stopPlaying();
+	const doc = M.toPlain(store.ydoc);
+	const html = buildPlayerHtml(doc, { runtime: { links: FLANVAS.href }, preview: true });
+	const dlg = $('#preview');
+	const frame = dlg.querySelector('iframe');
+	const page = doc.meta.page;
+	const w = page ? Math.min(innerWidth - 120, Math.max(640, doc.meta.width)) : doc.meta.width;
+	const h = page ? Math.min(innerHeight - 200, Math.max(480, doc.meta.height)) : doc.meta.height;
+	const scale = Math.min(1, (innerWidth - 120) / w, (innerHeight - 200) / h);
+	frame.style.width = Math.round(w * scale) + 'px';
+	frame.style.height = Math.round(h * scale) + 'px';
+	frame.style.background = page ? '#fff' : '';
+	dlg.querySelector('.console').innerHTML = '';
+	dlg.querySelector('h2').textContent = 'Preview: ' + (doc.meta.title || 'Untitled');
+	frame.srcdoc = html;
+	if (!dlg.open) dlg.showModal();
+}
+$('#preview [data-act=close]').onclick = () => { $('#preview').close(); };
+$('#preview').addEventListener('close', () => { $('#preview iframe').srcdoc = ''; });
+$('#preview [data-act=restart]').onclick = () => preview();
+addEventListener('message', (e) => {
+	const d = e.data;
+	if (!d || d.flanvasStudio !== 'log' || e.source !== $('#preview iframe').contentWindow) return;
+	const line = document.createElement('div');
+	line.className = 'log-' + d.kind;
+	line.textContent = String(d.text).slice(0, 2000);
+	const c = $('#preview .console');
+	c.appendChild(line);
+	while (c.childNodes.length > 200) c.firstChild.remove();
+	c.scrollTop = c.scrollHeight;
+});
+
+function slug() { return (store.meta.get('title') || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'untitled'; }
+function download(name, text, type) {
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(new Blob([text], { type }));
+	a.download = name;
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function saveFile() {
+	if (!store.isReady()) return;
+	download(slug() + '.flanvas.json', JSON.stringify({ format: M.FORMAT, formatVersion: M.FORMAT_VERSION, document: M.toPlain(store.ydoc) }), 'application/json');
+	toast('Saved a copy. Your work is also saved in this browser automatically.');
+}
+async function exportHtml() {
+	const inline = {};
+	try {
+		await Promise.all(RUNTIME_FILES.map(async f => { const r = await fetch(new URL(f, FLANVAS)); if (!r.ok) throw new Error(f); inline[f] = await r.text(); }));
+	} catch (e) { toast('Could not load the Flanvas runtime to embed: ' + e.message); return; }
+	download(slug() + '.html', buildPlayerHtml(M.toPlain(store.ydoc), { runtime: { inline } }), 'text/html');
+}
+function exportMovie() {
+	const { movie } = compile(M.toPlain(store.ydoc), { includeHidden: true });
+	download(slug() + '.flanvas-swf.json', JSON.stringify(movie), 'application/json');
+	toast('Play it with flanvas.swf.play(data, canvas, {scripts: true}) after FlanvasSWF.revive(data).');
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* documents                                                                                  */
+
+async function openDoc(id, initial) {
+	stopPlaying();
+	if (room) { room.leave(); room = null; stage.remote.clear(); renderPeers([]); }
+	$('#waiting').hidden = true;
+	store.state.path = [];
+	await store.open(id, initial);
+	$('#share-status').textContent = '';
+	if (!store.isReady()) $('#waiting').hidden = false;
+	const key = sharedKey(id);
+	if (key) joinRoom(id, key);
+	setHash(key ? { room: id, key } : { doc: id });
+}
+store.on('docready', () => {
+	$('#waiting').hidden = true;
+	ui.titleChanged();
+	breadcrumbs();
+	hideWelcome();
+	const m = store.meta;
+	if (m.get('page')) toast('This demo is JavaScript code. Press Preview (Ctrl+Enter) to run it; anything you draw plays on top.', 6000);
+});
+store.on('docchange', () => { if (store.isReady() && $('#doc-title').textContent !== (store.meta.get('title') || 'Untitled')) ui.titleChanged(); });
+
+function newDoc(plain) { return openDoc(M.uid('d'), plain || M.emptyPlain()); }
+
+async function openSample(path, title) {
+	const url = new URL(path, FLANVAS).href;
+	toast('Opening ' + title + '…', 1500);
+	try {
+		const res = await fetch(url);
+		if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+		const doc = path.endsWith('.swf') ? await fromSwf(new Uint8Array(await res.arrayBuffer()), title) : importPage(await res.text(), url);
+		doc.meta.title = title;
+		await newDoc(doc);
+	} catch (e) { toast('Could not open ' + title + ': ' + e.message); console.error(e); }
+}
+async function fromSwf(bytes, title) {
+	const P = window.FlanvasSWF;
+	const movie = await P.parse(bytes);
+	return importSwf(movie, P, title);
+}
+async function openFile(file) {
+	const name = file.name.toLowerCase();
+	try {
+		if (/\.(png|jpe?g|gif|webp|svg)$/.test(name)) { if (store.isReady()) await actions.addImage(file); return; }
+		const title = file.name.replace(/\.(swf|html?|json)$/i, '').replace(/\.(flanvas|flanvas-swf)$/i, '');
+		if (name.endsWith('.swf')) { await newDoc(await fromSwf(new Uint8Array(await file.arrayBuffer()), title)); return; }
+		const text = await file.text();
+		if (/\.html?$/.test(name)) { await newDoc(importPage(text, new URL('examples/' + file.name, FLANVAS).href)); return; }
+		const json = JSON.parse(text);
+		if (json.format === M.FORMAT) { await newDoc(json.document); return; }
+		if (json.format === 'flanvas-swf') { await newDoc(importSwf(window.FlanvasSWF.revive(json), window.FlanvasSWF, title)); return; }
+		throw new Error('not a Flanvas Studio document, SWF, or flanvas-swf movie');
+	} catch (e) { toast('Could not open ' + file.name + ': ' + e.message); console.error(e); }
+}
+function pickFile(accept = '.swf,.html,.htm,.json,image/*', fn = openFile) {
+	const input = document.createElement('input');
+	input.type = 'file'; input.accept = accept;
+	input.onchange = () => { if (input.files[0]) fn(input.files[0]); };
+	input.click();
+}
+
+/* --- welcome / open dialog --- */
+
+function showWelcome(tab = 'start') {
+	const dlg = $('#welcome');
+	const recent = recentDocs();
+	dlg.querySelector('.recent').innerHTML = recent.length ? recent.map(d => `<div class="row"><a href="#" data-open="${escapeHtml(d.id)}">${escapeHtml(d.title)}</a>
+		<span class="muted">${new Date(d.at).toLocaleString()}${sharedKey(d.id) ? ' · shared' : ''}</span><button class="mini" data-forget="${escapeHtml(d.id)}" title="Remove from this list">✕</button></div>`).join('') : '<p class="muted">Nothing yet.</p>';
+	dlg.querySelector('.samples').innerHTML = SAMPLES.map(g => `<h4>${escapeHtml(g.group)}</h4><div class="grid">${g.items.map(([t, p]) => `<a href="#" class="sample" data-sample="${escapeHtml(p)}" data-title="${escapeHtml(t)}"><b>${escapeHtml(t)}</b><span>${escapeHtml(p.split('/').pop())}</span></a>`).join('')}</div>`).join('');
+	for (const a of dlg.querySelectorAll('[data-open]')) a.onclick = (e) => { e.preventDefault(); openDoc(a.dataset.open); };
+	for (const b of dlg.querySelectorAll('[data-forget]')) b.onclick = () => { forget(b.dataset.forget); showWelcome('recent'); };
+	for (const a of dlg.querySelectorAll('[data-sample]')) a.onclick = (e) => { e.preventDefault(); openSample(a.dataset.sample, a.dataset.title); };
+	dlg.querySelector('[data-act=new]').onclick = () => newDoc();
+	dlg.querySelector('[data-act=open]').onclick = () => pickFile();
+	dlg.querySelector('[data-act=close]').hidden = !store.isReady();
+	dlg.querySelector('[data-act=close]').onclick = hideWelcome;
+	for (const t of dlg.querySelectorAll('[data-tab]')) t.onclick = () => showWelcome(t.dataset.tab);
+	for (const t of dlg.querySelectorAll('[data-tab]')) t.classList.toggle('active', t.dataset.tab === tab);
+	for (const p of dlg.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== tab && !(tab === 'start' && p.dataset.pane === 'recent');
+	if (!dlg.open) dlg.showModal();
+}
+function hideWelcome() { if ($('#welcome').open) $('#welcome').close(); }
+$('#welcome').addEventListener('cancel', (e) => { if (!store.isReady()) e.preventDefault(); });
+
+function showHelp(about) {
+	const dlg = $('#help');
+	dlg.querySelector('.about').hidden = !about;
+	dlg.querySelector('.keys').hidden = !!about;
+	dlg.showModal();
+}
+$('#help [data-act=close]').onclick = () => $('#help').close();
+
+/* ------------------------------------------------------------------------------------------ */
+/* sharing                                                                                    */
+
+const SHARED = 'flanvas-studio:shared';
+function sharedKeys() { try { return JSON.parse(localStorage.getItem(SHARED)) || {}; } catch (e) { return {}; } }
+function sharedKey(id) { return sharedKeys()[id]; }
+function rememberKey(id, key) { const k = sharedKeys(); k[id] = key; localStorage.setItem(SHARED, JSON.stringify(k)); }
+
+function shareLink(id, key) { return location.origin + location.pathname + '#room=' + encodeURIComponent(id) + '&key=' + encodeURIComponent(key); }
+function share() {
+	if (!store.isReady()) return;
+	let key = sharedKey(store.docId);
+	if (!key) { key = collab.randomKey(); rememberKey(store.docId, key); joinRoom(store.docId, key); setHash({ room: store.docId, key }); }
+	const link = shareLink(store.docId, key);
+	const dlg = $('#share');
+	dlg.querySelector('input.link').value = link;
+	dlg.querySelector('input.name').value = collab.me().name;
+	dlg.showModal();
+	dlg.querySelector('input.link').select();
+}
+$('#share [data-act=copy]').onclick = async () => {
+	const input = $('#share input.link');
+	try { await navigator.clipboard.writeText(input.value); toast('Link copied'); } catch (e) { input.select(); document.execCommand('copy'); toast('Link copied'); }
+};
+$('#share [data-act=close]').onclick = () => $('#share').close();
+$('#share input.name').onchange = (e) => { collab.setMyName(e.target.value.trim() || collab.me().name); ui.cursorMoved(null); };
+$('#share input.name').onkeydown = (e) => e.stopPropagation();
+
+function joinRoom(id, key) {
+	if (room) return;
+	room = new collab.Collab(store.ydoc, { id, key }, {
+		onPeers: renderPeers,
+		onPresence: (peerId, p) => { if (p) stage.remote.set(peerId, p); else stage.remote.delete(peerId); stage.drawOverlay(); },
+		onStatus: (t) => { $('#share-status').textContent = t; }
+	});
+	ui.cursorMoved(null);
+}
+function renderPeers(list) {
+	$('#peers').innerHTML = list.map(p => `<span class="peer" style="background:${escapeHtml(p.color)}" title="${escapeHtml(p.name)}${p.frame !== undefined ? ' · frame ' + (p.frame + 1) : ''}">${escapeHtml((p.name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2))}</span>`).join('');
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* location hash: #doc=ID (this browser) or #room=ID&key=KEY (shared)                         */
+
+function setHash(o) {
+	const h = '#' + Object.entries(o).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+	if (location.hash !== h) history.replaceState(null, '', h);
+}
+async function route() {
+	const p = new URLSearchParams(location.hash.slice(1));
+	if (p.get('room') && p.get('key')) {
+		const id = p.get('room');
+		if (store.docId === id && room) return;
+		rememberKey(id, p.get('key'));
+		hideWelcome();
+		await openDoc(id);
+		return;
+	}
+	if (p.get('doc')) { if (store.docId !== p.get('doc')) await openDoc(p.get('doc')); return; }
+	if (p.get('sample')) {
+		const s = SAMPLES.flatMap(g => g.items).find(([, path]) => path === p.get('sample') || path.endsWith('/' + p.get('sample')));
+		if (s) { await openSample(s[1], s[0]); return; }
+	}
+	showWelcome();
+}
+addEventListener('hashchange', route);
+
+/* ------------------------------------------------------------------------------------------ */
+/* keyboard, drag and drop                                                                    */
+
+addEventListener('keydown', (e) => {
+	if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+	const k = e.key, mod = e.ctrlKey || e.metaKey;
+	const handled = () => { e.preventDefault(); e.stopPropagation(); };
+	if (k === ' ' && !mod) { stage.spaceDown = true; stage.overlay.style.cursor = 'grab'; handled(); return; }
+	if (!store.isReady()) return;
+	if (mod) {
+		const l = k.toLowerCase();
+		if (l === 'z' && !e.shiftKey) { store.undo && store.undo.undo(); handled(); }
+		else if ((l === 'z' && e.shiftKey) || l === 'y') { store.undo && store.undo.redo(); handled(); }
+		else if (l === 'c') { actions.copy(false); handled(); }
+		else if (l === 'x') { actions.copy(true); handled(); }
+		else if (l === 'v') { actions.paste(e.shiftKey); handled(); }
+		else if (l === 'd') { actions.duplicate(); handled(); }
+		else if (l === 'a') { actions.selectAll(); handled(); }
+		else if (l === 's') { saveFile(); handled(); }
+		else if (k === 'Enter') { preview(); handled(); }
+		else if (k === '=' || k === '+') { zoom('in'); handled(); }
+		else if (k === '-') { zoom('out'); handled(); }
+		else if (k === '0') { zoom('fit'); handled(); }
+		return;
+	}
+	const step = e.shiftKey ? 10 : 1;
+	switch (k) {
+		case 'F5': e.shiftKey ? actions.removeFrame() : actions.insertFrame(); handled(); break;
+		case 'F6': e.shiftKey ? actions.clearKeyframe() : actions.insertKeyframe(false); handled(); break;
+		case 'F7': actions.insertKeyframe(true); handled(); break;
+		case 'F8': actions.convertToSymbol(); handled(); break;
+		case 'F9': script.focus(); handled(); break;
+		case 'Enter': togglePlay(); handled(); break;
+		case 'Delete': case 'Backspace': actions.deleteSelection(); handled(); break;
+		case 'Escape': if (store.state.selection.length) store.select([]); else ui.exitTimeline(); handled(); break;
+		case 'ArrowLeft': case 'ArrowRight': case 'ArrowUp': case 'ArrowDown':
+			if (store.state.selection.length) actions.nudge(k === 'ArrowLeft' ? -step : k === 'ArrowRight' ? step : 0, k === 'ArrowUp' ? -step : k === 'ArrowDown' ? step : 0);
+			else if (k === 'ArrowLeft' || k === 'ArrowRight') timeline.step(k === 'ArrowLeft' ? -1 : 1);
+			handled(); break;
+		case ',': timeline.step(-1); handled(); break;
+		case '.': timeline.step(1); handled(); break;
+		default: {
+			const t = TOOLS.find(([, key]) => key.toLowerCase() === k.toLowerCase());
+			if (t && !e.altKey) { store.set({ tool: t[0] }); handled(); }
+		}
+	}
+}, true);
+addEventListener('keyup', (e) => { if (e.key === ' ') { stage.spaceDown = false; stage.overlay.style.cursor = ''; } });
+
+const stageEl = $('#stage');
+stageEl.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; stageEl.classList.add('dropping'); });
+stageEl.addEventListener('dragleave', () => stageEl.classList.remove('dropping'));
+stageEl.addEventListener('drop', async (e) => {
+	e.preventDefault();
+	stageEl.classList.remove('dropping');
+	const r = stage.overlay.getBoundingClientRect();
+	const [x, y] = stage.toLocal(e.clientX - r.left, e.clientY - r.top);
+	const charId = e.dataTransfer.getData('text/flanvas-char');
+	if (charId && store.isReady()) { actions.placeChar(charId, x, y); return; }
+	for (const f of e.dataTransfer.files) {
+		if (f.type.startsWith('image/') && store.isReady()) await actions.addImage(f, x, y);
+		else await openFile(f);
+	}
+});
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => { e.preventDefault(); if (!stageEl.contains(e.target)) for (const f of e.dataTransfer.files) openFile(f); });
+
+function toB64(bytes) {
+	let s = '';
+	for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+	return btoa(s);
+}
+
+$('#doc-title').onclick = () => {
+	if (!store.isReady()) return;
+	const t = prompt('Document title', store.meta.get('title') || 'Untitled');
+	if (t) { store.transact(() => store.meta.set('title', t)); ui.titleChanged(); }
+};
+$('#logo').onclick = () => showWelcome();
+
+document.body.classList.remove('loading');
+route();

@@ -1,0 +1,12 @@
+{
+  "name": "flanvas-studio",
+  "version": "0.1.0",
+  "description": "A web-based, collaborative animation editor in the spirit of the classic Flash authoring tool, built on Flanvas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "node ../Flanvas/tools/serve.js 8765 --root .."
+  },
+  "license": "MIT"
+}

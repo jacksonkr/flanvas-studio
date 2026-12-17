@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flanvas Studio</title>
+<meta name="description" content="Draw, animate on a timeline and script vector movies in the browser, together in real time. Free, no account, no server.">
+<link rel="stylesheet" href="src/style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body class="loading">
+
+<header id="topbar">
+	<button id="logo" title="Open or create a document">◆ Flanvas Studio</button>
+	<nav id="menubar"></nav>
+	<div id="title-area"><span id="doc-title" title="Click to rename">…</span></div>
+	<div id="collab-area"><span id="share-status"></span><span id="peers"></span>
+		<button id="btn-play" title="Play in the editor (Enter)">▶ Play</button>
+		<button id="btn-preview" title="Run the movie with its scripts (Ctrl+Enter)">Preview</button>
+		<button id="btn-share" class="primary" title="Invite people to edit with you">Share</button>
+	</div>
+</header>
+
+<main id="workspace">
+	<aside id="tools"></aside>
+	<section id="center">
+		<div id="crumbs"></div>
+		<div id="stage">
+			<canvas class="render"></canvas>
+			<canvas class="overlay"></canvas>
+			<div id="waiting" hidden><div class="spinner"></div><p>Waiting for someone who has this document to be online…</p><p class="muted">The link connects browsers directly. The person who shared it needs to have it open.</p></div>
+		</div>
+		<section id="timeline">
+			<div class="tl-bar">
+				<button data-act="add-layer" title="New layer">＋ Layer</button>
+				<button data-act="del-layer" title="Delete layer">🗑</button>
+				<span class="spacer"></span>
+				<button data-act="first" title="First frame">⏮</button>
+				<button data-act="prev" title="Previous frame (,)">◀</button>
+				<button data-act="play" title="Play / stop (Enter)">▶</button>
+				<button data-act="next" title="Next frame (.)">▶︎|</button>
+				<button data-act="last" title="Last frame">⏭</button>
+				<span class="tl-status"></span>
+			</div>
+			<div class="tl-body">
+				<div class="tl-layers"></div>
+				<div class="tl-frames"><canvas></canvas></div>
+			</div>
+		</section>
+	</section>
+	<aside id="side">
+		<div class="tabs">
+			<button data-panel="properties" class="active">Properties</button>
+			<button data-panel="library">Library</button>
+			<button data-panel="script">Actions</button>
+		</div>
+		<div id="properties" class="panel"></div>
+		<div id="library" class="panel hidden"><div class="lib-head"><span class="lib-count"></span><span class="muted">Drag items onto the stage</span></div><div class="lib-list"></div></div>
+		<div id="script" class="panel hidden">
+			<div class="script-info"></div>
+			<textarea spellcheck="false" placeholder="// JavaScript for this keyframe, e.g.
+this.stop();
+var ball = this.getChildByName('ball');"></textarea>
+		</div>
+	</aside>
+</main>
+
+<div id="toasts"></div>
+
+<dialog id="welcome">
+	<div class="dlg-head"><h2>◆ Flanvas Studio</h2><button data-act="close" class="mini">✕</button></div>
+	<p class="lede">Draw vector art, animate it on a timeline, and script keyframes, in your browser, alone or with others in real time. Everything is free: there's no account and no server. Your work is saved in this browser.</p>
+	<div class="dlg-actions"><button data-act="new" class="primary">New document</button><button data-act="open">Open a file… (.swf, .html, .flanvas.json)</button></div>
+	<div class="tabs"><button data-tab="start">Recent</button><button data-tab="samples">Samples</button></div>
+	<div data-pane="recent"><div class="recent"></div></div>
+	<div data-pane="samples"><p class="muted">Every Flanvas demo: the converted Flash movies open as editable layers and symbols; the JavaScript demos open with their code on frame 1 (press Preview to run them).</p><div class="samples"></div></div>
+</dialog>
+
+<dialog id="preview">
+	<div class="dlg-head"><h2>Preview</h2><span><button data-act="restart">↻ Restart</button> <button data-act="close" class="mini">✕</button></span></div>
+	<iframe sandbox="allow-scripts" title="Movie preview"></iframe>
+	<div class="console"></div>
+</dialog>
+
+<dialog id="share">
+	<div class="dlg-head"><h2>Edit together</h2><button data-act="close" class="mini">✕</button></div>
+	<p>Send this link to anyone you want to edit with. Whoever opens it joins this document live.</p>
+	<div class="row"><input class="link" readonly><button data-act="copy" class="primary">Copy link</button></div>
+	<label class="prop"><span>Your name (shown to others)</span><input class="name" maxlength="32"></label>
+	<p class="muted small">How it works: browsers introduce themselves through public Nostr relays and BitTorrent trackers, then connect directly with WebRTC, so edits never go through a server of ours. The key after <code>#</code> never leaves your browser and encrypts the introductions. Anyone with the link can edit, so share it only with people you trust. Some strict networks block direct connections.</p>
+</dialog>
+
+<dialog id="help">
+	<div class="dlg-head"><h2>Flanvas Studio</h2><button data-act="close" class="mini">✕</button></div>
+	<div class="about">
+		<p>A web-based animation editor in the spirit of the classic Flash authoring tool, built on <a href="https://github.com/jacksonkr/Flanvas" target="_blank" rel="noopener">Flanvas</a>, a JavaScript and canvas take on ActionScript's display list.</p>
+		<p>Movies run on the Flanvas player: shapes, symbols, motion and shape tweens, masks, and JavaScript frame scripts. Imported SWF files keep their compiled ActionScript 1/2, which Flanvas interprets.</p>
+	</div>
+	<table class="keys">
+		<tr><td>V R O N Y H</td><td>Select, Rectangle, Oval, Line, Pencil, Hand (or hold Space)</td></tr>
+		<tr><td>Shift + drag</td><td>Square/circle, 45° lines, proportional scale, 15° rotation</td></tr>
+		<tr><td>F5 / Shift+F5</td><td>Insert / remove frame</td></tr>
+		<tr><td>F6 / F7 / Shift+F6</td><td>Keyframe / blank keyframe / clear keyframe</td></tr>
+		<tr><td>F8</td><td>Convert selection to symbol (double-click a symbol to edit it, Esc to go back)</td></tr>
+		<tr><td>F9</td><td>Actions (keyframe script)</td></tr>
+		<tr><td>Enter / Ctrl+Enter</td><td>Play in editor / Preview with scripts</td></tr>
+		<tr><td>, and .</td><td>Previous / next frame</td></tr>
+		<tr><td>Arrows (Shift)</td><td>Nudge 1 px (10 px)</td></tr>
+		<tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>Undo / redo (your own changes only)</td></tr>
+		<tr><td>Ctrl+C X V D A</td><td>Copy, cut, paste, duplicate, select all</td></tr>
+		<tr><td>Ctrl + wheel, Ctrl 0</td><td>Zoom, fit</td></tr>
+		<tr><td>Alt + click 👁 / 🔒</td><td>Show/hide or lock all layers</td></tr>
+	</table>
+</dialog>
+
+</body>
+</html>
