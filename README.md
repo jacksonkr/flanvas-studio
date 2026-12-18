@@ -19,9 +19,10 @@ It's free to run and free to use: no accounts, no build step, and no server of i
 ### Opening Flash files and the Flanvas demos
 
 - **SWF files** open as editable documents, via File → Open or by dropping them on the window. Every depth becomes a layer, a keyframe starts wherever something changes, movie clips become symbols, and masks become mask layers. Shapes, morph shapes, bitmaps, text, fonts, buttons and sounds come in as library items. Compiled ActionScript 1/2 keeps running (Flanvas interprets it) but can't be edited. Converting the 133 SWFs in the test corpus and playing them back gives identical results frame by frame.
-- **The Flanvas demos:** every page and SWF in `Flanvas/examples` is under **Samples** in the start screen. The JavaScript demos open with their code as frame 1's script, keep their libraries (such as Tweener), and run in Preview; anything you draw on the timeline plays on top.
+- **Learn by example:** the **Learn Flanvas Studio** samples are starter documents covering drawing, motion and shape tweens, symbols, masks, frame scripts with labels, and interactive buttons. Each has a *Read me* layer whose frame 1 script holds notes (open the Actions tab).
+- **The Flanvas demos:** the converted SWFs open as editable layers and symbols. Samples marked **code only** (the JavaScript demo pages and the ActionScript 2 demo) draw everything from code, so their stage is empty in the editor: their code is frame 1's script, they keep their libraries (such as Tweener), and they run in Preview. Anything you draw on the timeline plays on top.
 
-You can link straight to a sample: `…/flanvas-studio/#sample=masks.swf` or `#sample=charting.html`.
+You can link straight to a sample: `…/flanvas-studio/#sample=masks.swf` or `#sample=charting.html`, or a tutorial: `#sample=tutorial:motion-tween`.
 
 ## How collaboration works without a server
 

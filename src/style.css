@@ -146,3 +146,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 #share .row input { flex: 1; }
 #help .keys td { padding: 3px 12px 3px 0; vertical-align: top; }
 #help .keys td:first-child { white-space: nowrap; font-family: ui-monospace, Consolas, monospace; color: #c9c9cf; }
+.sample { position: relative; }
+.sample .badge { position: absolute; top: 6px; right: 8px; font-style: normal; font-size: 10px; padding: 1px 6px; border-radius: 8px; background: #3a3f55; color: #c9cff0; }
+.sample.code b { padding-right: 64px; }
+.samples .hint { margin: -4px 0 8px; font-size: 12px; }

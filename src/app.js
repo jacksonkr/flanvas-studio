@@ -10,6 +10,7 @@ import { importSwf } from './import-swf.js';
 import { importPage } from './import-page.js';
 import { buildPlayerHtml, RUNTIME_FILES } from './player-html.js';
 import { SAMPLES } from './samples.js';
+import { TUTORIALS } from './tutorials.js';
 import { escapeHtml } from './editor/timeline-view.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -460,6 +461,7 @@ function exportMovie() {
 
 async function openDoc(id, initial) {
 	stopPlaying();
+	if ($('#preview').open) $('#preview').close(); // it shows the document being left
 	if (room) { room.leave(); room = null; stage.remote.clear(); renderPeers([]); }
 	$('#waiting').hidden = true;
 	store.state.path = [];
@@ -483,6 +485,11 @@ store.on('docchange', () => { if (store.isReady() && $('#doc-title').textContent
 function newDoc(plain) { return openDoc(M.uid('d'), plain || M.emptyPlain()); }
 
 async function openSample(path, title) {
+	if (path.startsWith('tutorial:')) {
+		const make = TUTORIALS[path.slice(9)];
+		if (make) { const doc = make(); doc.meta.title = title; await newDoc(doc); }
+		return;
+	}
 	const url = new URL(path, FLANVAS).href;
 	toast('Opening ' + title + '…', 1500);
 	try {
@@ -526,7 +533,7 @@ function showWelcome(tab = 'start') {
 	const recent = recentDocs();
 	dlg.querySelector('.recent').innerHTML = recent.length ? recent.map(d => `<div class="row"><a href="#" data-open="${escapeHtml(d.id)}">${escapeHtml(d.title)}</a>
 		<span class="muted">${new Date(d.at).toLocaleString()}${sharedKey(d.id) ? ' · shared' : ''}</span><button class="mini" data-forget="${escapeHtml(d.id)}" title="Remove from this list">✕</button></div>`).join('') : '<p class="muted">Nothing yet.</p>';
-	dlg.querySelector('.samples').innerHTML = SAMPLES.map(g => `<h4>${escapeHtml(g.group)}</h4><div class="grid">${g.items.map(([t, p]) => `<a href="#" class="sample" data-sample="${escapeHtml(p)}" data-title="${escapeHtml(t)}"><b>${escapeHtml(t)}</b><span>${escapeHtml(p.split('/').pop())}</span></a>`).join('')}</div>`).join('');
+	dlg.querySelector('.samples').innerHTML = SAMPLES.map(g => `<h4>${escapeHtml(g.group)}</h4>${g.code ? '<p class="muted hint">Drawn entirely by code: the stage is empty in the editor. Read the script in Actions and press Preview to run it.</p>' : ''}<div class="grid">${g.items.map(([t, p, about]) => `<a href="#" class="sample${g.code ? ' code' : ''}" data-sample="${escapeHtml(p)}" data-title="${escapeHtml(t)}"><b>${escapeHtml(t)}</b><span>${escapeHtml(about || p.split('/').pop())}</span>${g.code ? '<i class="badge">code only</i>' : ''}</a>`).join('')}</div>`).join('');
 	for (const a of dlg.querySelectorAll('[data-open]')) a.onclick = (e) => { e.preventDefault(); openDoc(a.dataset.open); };
 	for (const b of dlg.querySelectorAll('[data-forget]')) b.onclick = () => { forget(b.dataset.forget); showWelcome('recent'); };
 	for (const a of dlg.querySelectorAll('[data-sample]')) a.onclick = (e) => { e.preventDefault(); openSample(a.dataset.sample, a.dataset.title); };
