@@ -593,7 +593,7 @@ async function openSample(path, title) {
 			const res = await fetch(new URL(path.slice(7), location.href));
 			if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
 			await openWritten(await res.json(), title);
-		} catch (e) { toast('Could not open ' + title + ': ' + e.message); console.error(e); }
+		} catch (e) { toast('Could not open ' + title + ': ' + e.message + '. Try again in a moment.', 5000); console.error(e); if (!store.isReady()) showWelcome('samples'); }
 		return;
 	}
 	const url = new URL(path, FLANVAS).href;
@@ -604,7 +604,7 @@ async function openSample(path, title) {
 		const doc = path.endsWith('.swf') ? await fromSwf(new Uint8Array(await res.arrayBuffer()), title) : importPage(await res.text(), url);
 		doc.meta.title = title;
 		await newDoc(doc);
-	} catch (e) { toast('Could not open ' + title + ': ' + e.message); console.error(e); }
+	} catch (e) { toast('Could not open ' + title + ': ' + e.message + '. Try again in a moment.', 5000); console.error(e); if (!store.isReady()) showWelcome('samples'); }
 }
 async function fromSwf(bytes, title) {
 	const P = window.FlanvasSWF;
