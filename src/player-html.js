@@ -7,7 +7,7 @@
  */
 import { compile } from './compile.js';
 
-export const RUNTIME_FILES = ['src/flanvas.js', 'src/swf/parser.js', 'src/swf/avm1.js', 'src/swf/player.js'];
+export const RUNTIME_FILES = ['src/flanvas.js', 'src/swf/parser.js', 'src/swf/avm1.js', 'src/swf/player.js', 'src/control.js'];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const scriptSafe = (s) => String(s).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
@@ -19,7 +19,12 @@ function hasContent(doc) {
 	return false;
 }
 
-export function buildPlayerHtml(doc, { runtime, preview = false }) {
+/**
+ * embed: the movie fills the window, scaled to fit (for apps' web views and iframes), and
+ * window.flanvasBridge lets the host control it (see Flanvas src/control.js). Add #transparent
+ * to the page's URL to drop the background color.
+ */
+export function buildPlayerHtml(doc, { runtime, preview = false, embed = false }) {
 	const { movie } = compile(doc, { includeHidden: true, scripts: true });
 	const json = scriptSafe(JSON.stringify(movie).replace(/</g, '\\u003c'));
 	const page = doc.meta.page;
@@ -67,6 +72,47 @@ addEventListener('load', function () { setTimeout(function () {
 </html>
 `;
 	}
+	if (embed) {
+		return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>${title}</title>
+<style>
+	html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+	body { display: flex; align-items: center; justify-content: center; }
+	canvas { display: block; }
+</style>
+${runtimeTags}
+</head>
+<body>
+<canvas id="stage" width="${w}" height="${h}"></canvas>
+<script>
+(function () {
+	var canvas = document.getElementById('stage');
+	var transparent = /(^|[#&])transparent\b/.test(location.hash);
+	function fit() {
+		var s = Math.min(innerWidth / ${w}, innerHeight / ${h});
+		if (s > 0) flanvas.stage.setDisplaySize(Math.floor(${w} * s), Math.floor(${h} * s));
+	}
+	flanvas.swf.play(FlanvasSWF.revive(${json}), canvas, { scripts: true, fit: false, quiet: true }).then(function (handle) {
+		if (transparent) flanvas.stage.color = null;
+		else document.body.style.background = canvas.style.background = '#' + ('00000' + (handle.movie.backgroundColor || 0).toString(16)).slice(-6);
+		fit();
+		addEventListener('resize', fit);
+		window.flanvasMovie = flanvas.control(handle);
+		flanvas.bridge(window.flanvasMovie);
+	}).catch(function (e) {
+		console.error(e);
+		try { (window.flanvasBridge ? flanvasBridge.send : function () {})({ type: 'error', message: String(e) }); } catch (x) {}
+	});
+})();
+</script>
+</body>
+</html>
+`;
+	}
 	return `<!DOCTYPE html>
 <html>
 <head>
@@ -84,6 +130,7 @@ ${runtimeTags}
 <canvas id="stage" width="${w}" height="${h}"></canvas>
 <script>
 flanvas.swf.play(FlanvasSWF.revive(${json}), document.getElementById('stage'), { scripts: true, fit: false })
+	.then(function (handle) { window.flanvasMovie = flanvas.control(handle); flanvas.bridge(window.flanvasMovie); })
 	.catch(function (e) { console.error(e); });
 </script>
 </body>

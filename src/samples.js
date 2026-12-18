@@ -2,6 +2,7 @@
  * The samples on the start screen.
  *
  *   tutorial:<id>        a starter document built by tutorials.js
+ *   studio:<path>        a document file in this repo (samples/)
  *   examples/...         a file in the Flanvas checkout: a SWF, or a JavaScript demo page
  *
  * "Code only" samples draw everything from their script, so their stage is empty in the editor:
@@ -17,6 +18,9 @@ export const SAMPLES = [
 		['Mask layer', 'tutorial:masks', 'A moving spotlight'],
 		['Frame scripts and labels', 'tutorial:scripts', 'console.log, labels and gotoAndPlay'],
 		['Interactive buttons', 'tutorial:interactive', 'Click handlers on named symbol instances']
+	] },
+	{ group: 'Made with AI', items: [
+		['Rocket launch', 'studio:samples/rocket.flanvas.json', 'Written by an AI assistant from llms.txt: symbols, a shape-tweened flame, labels and events']
 	] },
 	{ group: 'Converted from Flash (SWF)', items: [
 		['Masks', 'examples/swf/masks.swf'],

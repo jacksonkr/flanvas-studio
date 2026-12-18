@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flanvas Studio: custom animations for web and mobile apps, drafted with AI</title>
+<meta name="description" content="Have any AI assistant draft an animation, then perfect it by hand in a free, Flash-style editor. Ship it to the web, iOS and Android, and control it from your code.">
+<style>
+	:root { --bg: #0f1117; --panel: #171a23; --panel-2: #1e2230; --line: #2a2f40; --fg: #e8eaf2; --muted: #9aa1b6; --accent: #7c5cff; --accent-2: #ff4cc8; }
+	* { box-sizing: border-box; }
+	html { scroll-behavior: smooth; }
+	body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+	a { color: #b7a8ff; }
+	.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+	header.top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+	.logo { font-weight: 700; letter-spacing: 0.2px; color: var(--fg); text-decoration: none; }
+	.logo span { color: var(--accent-2); }
+	nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 14px; }
+	nav a:hover { color: var(--fg); }
+	.btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); color: var(--fg); background: var(--panel-2); cursor: pointer; font-size: 15px; }
+	.btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); border: 0; color: #fff; }
+	.btn:hover { filter: brightness(1.1); }
+	.hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; padding: 48px 0 64px; }
+	h1 { font-size: 44px; line-height: 1.12; margin: 0 0 18px; letter-spacing: -0.5px; }
+	h1 em { font-style: normal; background: linear-gradient(90deg, #a68bff, #ff7ad9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+	.lede { color: var(--muted); font-size: 18px; margin: 0 0 28px; }
+	.cta { display: flex; gap: 12px; flex-wrap: wrap; }
+	.demo { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45); }
+	.demo iframe { display: block; width: 100%; aspect-ratio: 550 / 400; border: 0; border-radius: 8px; background: #0b1026; }
+	.demo .controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+	.demo .controls button { background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+	.demo .log { margin-left: auto; font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
+	.demo .caption { font-size: 12px; color: var(--muted); margin: 8px 2px 0; }
+	section { padding: 56px 0; border-top: 1px solid var(--line); }
+	h2 { font-size: 30px; margin: 0 0 10px; letter-spacing: -0.3px; }
+	.sub { color: var(--muted); margin: 0 0 32px; max-width: 720px; }
+	.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+	.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+	.card .n { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+	.card h3 { margin: 0 0 8px; font-size: 18px; }
+	.card p { margin: 0; color: var(--muted); font-size: 15px; }
+	.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+	.features .card h3 { font-size: 16px; }
+	.tabs { display: flex; gap: 4px; margin-bottom: -1px; }
+	.tabs button { background: transparent; color: var(--muted); border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; padding: 8px 16px; font: inherit; font-size: 14px; cursor: pointer; }
+	.tabs button.on { background: var(--panel); color: var(--fg); border-color: var(--line); }
+	pre { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 0 10px 10px 10px; padding: 18px 20px; overflow: auto; font: 13.5px/1.55 ui-monospace, Consolas, monospace; color: #d6dbf0; }
+	pre .c { color: #7f87a3; }
+	.code-note { color: var(--muted); font-size: 14px; margin-top: 14px; }
+	.prompt { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; font-size: 15px; color: #d6dbf0; }
+	.prompt b { color: var(--fg); }
+	footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+	footer a { color: var(--muted); margin-right: 18px; }
+	@media (max-width: 860px) {
+		.hero, .steps, .features { grid-template-columns: 1fr; }
+		h1 { font-size: 34px; }
+		nav { display: none; }
+	}
+</style>
+</head>
+<body>
+<div class="wrap">
+	<header class="top">
+		<a class="logo" href="./about.html">◆ Flanvas <span>Studio</span></a>
+		<nav><a href="#how">How it works</a><a href="#ship">Web &amp; apps</a><a href="#ai">For AI assistants</a><a href="https://github.com/jacksonkr/flanvas-studio">GitHub</a></nav>
+	</header>
+
+	<div class="hero">
+		<div>
+			<h1>Custom animations for web and mobile apps. <em>Drafted by AI, perfected by you.</em></h1>
+			<p class="lede">Describe an animation to ChatGPT, Claude, Gemini or any AI assistant. Open what it makes in Flanvas Studio, a free Flash-style editor, and adjust every shape, tween and script by hand. Then ship it to the web, iOS and Android, and control it from your code.</p>
+			<div class="cta">
+				<a class="btn primary" href="./">Open Flanvas Studio</a>
+				<a class="btn" href="./#sample=studio:samples/rocket.flanvas.json">Edit this rocket</a>
+			</div>
+		</div>
+		<div class="demo">
+			<iframe src="demo/rocket.html" title="An animation made with AI in Flanvas Studio" loading="lazy"></iframe>
+			<div class="controls">
+				<button data-do="replay">↺ Replay</button>
+				<button data-do="pause">❚❚ Pause</button>
+				<button data-do="liftoff">Skip to liftoff</button>
+				<span class="log">events: waiting…</span>
+			</div>
+			<p class="caption">Written by an AI assistant from the format guide, played by the Flanvas player, and controlled by these buttons through the same API your app uses.</p>
+		</div>
+	</div>
+</div>
+
+<section id="how">
+	<div class="wrap">
+		<h2>How it works</h2>
+		<p class="sub">AI gets you a first draft in seconds; a real editor gets you the rest of the way. No account, no server, no lock-in: documents are plain JSON.</p>
+		<div class="steps">
+			<div class="card"><div class="n">1</div><h3>Describe it to any AI</h3><p>In Studio, click <b>Create with AI</b>, describe what you want, and copy the prompt into your assistant. It includes the format guide, so the answer comes back as a ready-to-open document.</p></div>
+			<div class="card"><div class="n">2</div><h3>Perfect it by hand</h3><p>Paste the answer back. Everything is editable: shapes, colors, layers, keyframes, easing, symbols and scripts. Ask the AI for another pass on the open document whenever you like, and invite people to edit with you live.</p></div>
+			<div class="card"><div class="n">3</div><h3>Ship it anywhere</h3><p>Export one self-contained HTML file. Embed it in a web page, or play it in your iOS and Android apps with <code>FlanvasView</code>, and drive it from Swift, Kotlin or JavaScript.</p></div>
+		</div>
+	</div>
+</section>
+
+<section>
+	<div class="wrap">
+		<h2>A real animation editor</h2>
+		<p class="sub">Everything the classic Flash authoring tool made easy, in your browser.</p>
+		<div class="features">
+			<div class="card"><h3>Vector drawing</h3><p>Rectangles, ovals, lines and pencil strokes, with fills, strokes and gradients. Drop in images.</p></div>
+			<div class="card"><h3>Timeline and tweens</h3><p>Layers, keyframes, motion tweens with easing, shape tweens that morph, frame labels, masks.</p></div>
+			<div class="card"><h3>Symbols</h3><p>Reusable movie clips with their own timelines, nested as deep as you need. Edit once, change everywhere.</p></div>
+			<div class="card"><h3>Scripts</h3><p>JavaScript on any keyframe, with an ActionScript 3 style API: <code>gotoAndPlay</code>, click handlers, and events to your app.</p></div>
+			<div class="card"><h3>Edit together</h3><p>Send a link and edit the same document at the same time, peer to peer. Nothing goes through our servers; there aren't any.</p></div>
+			<div class="card"><h3>Bring your Flash</h3><p>Open old SWF files: shapes, symbols and timelines become editable, and their ActionScript 1 and 2 still runs.</p></div>
+		</div>
+	</div>
+</section>
+
+<section id="ship">
+	<div class="wrap">
+		<h2>Control it from your code</h2>
+		<p class="sub">The same small API everywhere: jump to labels, start and stop any symbol by instance name, set properties, and hear back from the movie's scripts with <code>movie.emit()</code>.</p>
+		<div class="tabs"><button class="on" data-tab="web">Web</button><button data-tab="ios">iOS (Swift)</button><button data-tab="android">Android (Kotlin)</button></div>
+		<pre data-pane="web">&lt;iframe id="intro" src="intro.app.html"&gt;&lt;/iframe&gt;
+&lt;script&gt;
+  const movie = document.getElementById('intro').contentWindow.flanvasMovie;
+  movie.gotoAndPlay('start');                  <span class="c">// a frame label</span>
+  movie.stop('car.frontWheel');                <span class="c">// any symbol, by instance name</span>
+  movie.set('car', { x: 200, alpha: 0.5 });
+  movie.on('finished', data =&gt; showNextStep()); <span class="c">// a frame script ran movie.emit('finished')</span>
+&lt;/script&gt;</pre>
+		<pre data-pane="ios" hidden>import Flanvas
+
+let movie = FlanvasView()
+movie.loadResource("intro.app")              <span class="c">// intro.app.html in your bundle</span>
+movie.gotoAndPlay("start")
+movie.stop("car.frontWheel")
+movie.set("car", ["x": 200, "alpha": 0.5])
+movie.on("finished") { name, data in self.showNextStep() }
+
+<span class="c">// SwiftUI: FlanvasMovie(FlanvasController(resource: "intro.app"))</span></pre>
+		<pre data-pane="android" hidden>val movie = FlanvasView(context)
+movie.loadAsset("intro.app.html")            <span class="c">// app/src/main/assets</span>
+movie.gotoAndPlay("start")
+movie.stop("car.frontWheel")
+movie.set("car", mapOf("x" to 200, "alpha" to 0.5))
+movie.on("finished") { name, data -&gt; showNextStep() }</pre>
+		<p class="code-note">Libraries: <a href="https://github.com/jacksonkr/flanvas-ios">flanvas-ios</a> (Swift Package, Swift and Objective-C) · <a href="https://github.com/jacksonkr/flanvas-android">flanvas-android</a> (Kotlin and Java) · the player, <a href="https://github.com/jacksonkr/Flanvas">Flanvas</a>. Movies play offline in the platform web view.</p>
+	</div>
+</section>
+
+<section id="ai">
+	<div class="wrap">
+		<h2>For AI assistants and agents</h2>
+		<p class="sub">The whole document format is described in one page an LLM can read: <a href="llms.txt">llms.txt</a>. Studio accepts shapes as SVG paths or simple primitives, colors in any CSS form, and positions instead of matrices, and it explains any mistakes so the assistant can fix them.</p>
+		<div class="prompt"><b>Try it:</b> "Read https://jacksonkr.github.io/flanvas-studio/llms.txt and make a Flanvas Studio document: a paper plane that loops across a sunset sky, 3 seconds, with an event when it lands." Then paste the answer into <b>Create with AI</b> in Studio, or export it from the command line with <code>node tools/export.mjs plane.flanvas.json plane.html --app</code>.</div>
+	</div>
+</section>
+
+<div class="wrap">
+	<footer>
+		<a href="./">Open Studio</a><a href="https://github.com/jacksonkr/flanvas-studio">flanvas-studio</a><a href="https://github.com/jacksonkr/Flanvas">Flanvas</a><a href="https://github.com/jacksonkr/flanvas-ios">flanvas-ios</a><a href="https://github.com/jacksonkr/flanvas-android">flanvas-android</a><a href="llms.txt">llms.txt</a>
+		<p>Free and open source (MIT).</p>
+	</footer>
+</div>
+
+<script>
+	const frame = document.querySelector('.demo iframe');
+	const log = document.querySelector('.demo .log');
+	const movie = () => frame.contentWindow && frame.contentWindow.flanvasMovie;
+	let paused = false;
+	const pause = document.querySelector('[data-do=pause]');
+	document.querySelector('.demo .controls').addEventListener('click', (e) => {
+		const m = movie(), act = e.target.dataset.do;
+		if (!m || !act) return;
+		if (act === 'replay') { m.gotoAndPlay('countdown'); paused = false; }
+		if (act === 'liftoff') { m.gotoAndPlay('liftoff'); paused = false; }
+		if (act === 'pause') { paused = !paused; paused ? m.stop() : m.play(); }
+		pause.textContent = paused ? '▶ Resume' : '❚❚ Pause';
+	});
+	addEventListener('message', (e) => {
+		const msg = e.data && e.data.flanvas;
+		if (!msg || e.source !== frame.contentWindow) return;
+		if (msg.type === 'ready') log.textContent = 'events: ready';
+		if (msg.type === 'event') log.textContent = 'events: ' + msg.name + ' at ' + new Date().toLocaleTimeString();
+	});
+	for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => {
+		for (const x of document.querySelectorAll('.tabs button')) x.classList.toggle('on', x === b);
+		for (const p of document.querySelectorAll('pre[data-pane]')) p.hidden = p.dataset.pane !== b.dataset.tab;
+	};
+</script>
+</body>
+</html>

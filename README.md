@@ -1,10 +1,40 @@
 # Flanvas Studio
 
-A web-based animation editor in the spirit of the classic Flash authoring tool: draw vector art, animate it on a timeline, script keyframes, and do it together with other people in real time. It runs entirely in the browser on [Flanvas](https://github.com/jacksonkr/Flanvas), a JavaScript and canvas take on ActionScript's display list.
+**Custom animations for web and mobile apps. Drafted by AI, perfected by you.**
 
-**Try it:** https://jacksonkr.github.io/flanvas-studio/
+Describe an animation to ChatGPT, Claude, Gemini or any AI assistant, open what it makes in Flanvas Studio, and adjust every shape, tween and script by hand in a Flash-style editor. Then ship it as one HTML file: embed it in a web page, or play it in iOS and Android apps and control it from Swift, Kotlin or JavaScript.
 
-It's free to run and free to use: no accounts, no build step, and no server of its own.
+- **Editor:** https://jacksonkr.github.io/flanvas-studio/
+- **How it works, with a live demo:** https://jacksonkr.github.io/flanvas-studio/about.html
+- **Format guide for AI assistants:** [llms.txt](llms.txt) (also served at https://jacksonkr.github.io/flanvas-studio/llms.txt)
+- **Apps:** [flanvas-ios](https://github.com/jacksonkr/flanvas-ios) (Swift Package) and [flanvas-android](https://github.com/jacksonkr/flanvas-android) (Kotlin)
+
+It's free to run and free to use: no accounts, no build step, and no server of its own. It runs entirely in the browser on [Flanvas](https://github.com/jacksonkr/Flanvas), a JavaScript and canvas take on ActionScript's display list.
+
+## Making an animation with AI
+
+1. In Studio, click **✦ Create with AI**, describe what you want, and press **Copy prompt**. The prompt carries the format guide, so any assistant can answer with a document. To have it change what you're working on, tick *Change the open document*.
+2. Paste the assistant's answer back and press **Open it**. If something's wrong, Studio lists the problems and **Copy a fix-it message** gives you a reply for the assistant.
+3. Refine it by hand, then export it.
+
+Assistants and agents that work with files can skip the editor: write a `.flanvas.json` document following [llms.txt](llms.txt) and check and export it with
+
+```
+node tools/export.mjs animation.flanvas.json animation.html          # a web page
+node tools/export.mjs animation.flanvas.json animation.app.html --app  # for apps and iframes
+```
+
+The format is forgiving where writers tend to slip: shapes can be SVG path data (any SVG path syntax) or primitives (`rect`, `circle`, `ellipse`, `polygon`, `polyline`, `star`), colors any CSS hex, `rgb()` or basic name, and elements take `x`, `y`, `rotation`, `scale` and `alpha` instead of matrices. Mistakes come back as one list saying where each one is (`src/normalize.js`).
+
+## Using animations in web pages and apps
+
+**File > Export for apps** writes one self-contained HTML file that fills its view, plays offline, and exposes a control API (Flanvas `src/control.js`):
+
+- `gotoAndPlay(frameOrLabel, path)`, `gotoAndStop`, `play(path)`, `stop(path)`, where path is a dotted list of instance names (`"car.frontWheel"`), or empty for the main timeline
+- `set(path, {x: 10, alpha: 0.5})`, `get(path, "x")`, `call(path, "method", ...args)`, `info(path)`
+- events: a frame script calls `movie.emit("finished", data)` and the host hears it with `on("finished", handler)`
+
+In a page, `iframe.contentWindow.flanvasMovie` is the controller (and cross-origin pages get `{flanvas: message}` events through `postMessage`). In apps, use `FlanvasView` from [flanvas-ios](https://github.com/jacksonkr/flanvas-ios) or [flanvas-android](https://github.com/jacksonkr/flanvas-android).
 
 ## What it does
 
@@ -14,7 +44,7 @@ It's free to run and free to use: no accounts, no build step, and no server of i
 - **Symbols:** convert a selection to a movie clip symbol (F8), double-click to edit its own timeline, a library panel to drag symbols, images and imported assets onto the stage, and linkage names for code.
 - **Scripts:** each keyframe has a JavaScript frame script (F9) that runs when the playhead enters the frame, with `this` as the timeline and `flanvas`, `stage` and `root` in scope. **Preview** (Ctrl+Enter) runs the movie with its scripts in a sandboxed frame and shows its console.
 - **Collaboration:** **Share** gives you a link. Everyone who opens it edits the same document live, with each other's pointers on the stage. Undo only undoes your own changes.
-- **Files:** documents save in your browser automatically (IndexedDB). You can save a copy as `.flanvas.json`, export a single-file HTML page that plays the movie anywhere, or export the compiled movie (the `flanvas-swf` JSON format the Flanvas player reads).
+- **Files:** documents save in your browser automatically (IndexedDB). You can save a copy as `.flanvas.json`, export a single-file HTML page that plays the movie anywhere, export for apps (see above), or export the compiled movie (the `flanvas-swf` JSON format the Flanvas player reads).
 
 ### Opening Flash files and the Flanvas demos
 

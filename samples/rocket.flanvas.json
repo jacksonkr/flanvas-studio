@@ -1,0 +1,38 @@
+{
+  "title": "Rocket launch",
+  "width": 550, "height": 400, "fps": 24, "background": "#0b1026",
+  "symbols": {
+    "Flame": { "layers": [{ "keyframes": [
+      { "frame": 0, "tween": "shape", "elements": [{ "id": "f", "polygon": [[-12, 0], [12, 0], [0, 40]], "fill": { "type": "linear", "colors": ["#ffd23f", "#ff4800"], "angle": 90 } }] },
+      { "frame": 3, "tween": "shape", "elements": [{ "id": "f", "polygon": [[-9, 0], [9, 0], [0, 58]], "fill": { "type": "linear", "colors": ["#fff3b0", "#ff2d00"], "angle": 90 } }] },
+      { "frame": 6, "elements": [{ "id": "f", "polygon": [[-12, 0], [12, 0], [0, 40]], "fill": { "type": "linear", "colors": ["#ffd23f", "#ff4800"], "angle": 90 } }] }
+    ] }] },
+    "Rocket": { "layers": [
+      { "name": "Body", "elements": [{ "paths": [
+        { "d": "M0 -70 C 22 -45, 22 10, 18 30 L -18 30 C -22 10, -22 -45, 0 -70 Z", "fill": "#e8ecf4", "stroke": "#9aa3b5", "strokeWidth": 2 },
+        { "circle": { "cx": 0, "cy": -20, "r": 9 }, "fill": "#3a86ff", "stroke": "#1d3557", "strokeWidth": 3 },
+        { "polygon": [[-18, 10], [-34, 36], [-18, 30]], "fill": "#e63946" },
+        { "polygon": [[18, 10], [34, 36], [18, 30]], "fill": "#e63946" }
+      ] }] },
+      { "name": "Flame", "elements": [{ "symbol": "Flame", "y": 30 }] }
+    ] }
+  },
+  "layers": [
+    { "name": "Actions", "frames": 96, "keyframes": [
+      { "frame": 0, "label": "countdown" },
+      { "frame": 24, "label": "liftoff", "script": "movie.emit('liftoff');" },
+      { "frame": 95, "script": "movie.emit('orbit');" }
+    ] },
+    { "name": "Rocket", "frames": 96, "keyframes": [
+      { "frame": 0, "elements": [{ "id": "r", "symbol": "Rocket", "name": "rocket", "x": 275, "y": 300 }] },
+      { "frame": 24, "tween": "motion", "ease": -100, "elements": [{ "id": "r", "symbol": "Rocket", "name": "rocket", "x": 275, "y": 300 }] },
+      { "frame": 95, "elements": [{ "id": "r", "symbol": "Rocket", "name": "rocket", "x": 330, "y": -120, "rotation": 12, "scale": 0.7 }] }
+    ] },
+    { "name": "Pad", "frames": 96, "elements": [{ "rect": { "x": 0, "y": 330, "width": 550, "height": 70 }, "fill": "#2b2d42" }, { "rect": { "x": 235, "y": 322, "width": 80, "height": 10, "radius": 3 }, "fill": "#8d99ae" }] },
+    { "name": "Stars", "frames": 96, "elements": [{ "paths": [
+      { "circle": { "cx": 60, "cy": 50, "r": 2 }, "fill": "white" }, { "circle": { "cx": 140, "cy": 120, "r": 1.5 }, "fill": "white" },
+      { "circle": { "cx": 420, "cy": 70, "r": 2 }, "fill": "white" }, { "circle": { "cx": 500, "cy": 180, "r": 1.5 }, "fill": "white" },
+      { "star": { "cx": 220, "cy": 60, "points": 4, "outer": 6, "inner": 2 }, "fill": "#ffd23f" }
+    ] }] }
+  ]
+}

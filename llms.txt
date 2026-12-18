@@ -1,0 +1,125 @@
+# Flanvas Studio
+
+> Flanvas Studio is a free, browser-based animation editor in the spirit of the classic Flash authoring tool: vector shapes, a timeline with layers and keyframes, motion and shape tweens, symbols with their own timelines, masks, and JavaScript frame scripts. Movies play on the web and inside iOS and Android apps. An LLM can write a whole animation as one JSON document; a person then opens it in Flanvas Studio to see it and adjust it by hand.
+
+- Editor: https://jacksonkr.github.io/flanvas-studio/
+- Open a document there with File > Open file, or Create with AI > paste.
+- Source: https://github.com/jacksonkr/flanvas-studio (player: https://github.com/jacksonkr/Flanvas)
+
+## How to write a document
+
+Reply with one JSON object (no comments, no trailing commas). Minimal example, a ball that slides right and fades:
+
+```json
+{
+  "title": "Sliding ball",
+  "width": 550, "height": 400, "fps": 24, "background": "#ffffff",
+  "layers": [
+    { "name": "Ball", "keyframes": [
+      { "frame": 0, "tween": "motion", "ease": 100,
+        "elements": [{ "id": "ball", "circle": { "r": 30 }, "fill": "#3a86ff", "x": 60, "y": 200 }] },
+      { "frame": 47,
+        "elements": [{ "id": "ball", "circle": { "r": 30 }, "fill": "#3a86ff", "x": 490, "y": 200, "alpha": 0.2 }] }
+    ] }
+  ]
+}
+```
+
+### Document
+
+- `title`, `width`, `height` (pixels, default 550 × 400), `fps` (default 24), `background` (a color).
+- `layers`: the main timeline's layers, listed **top to bottom** (the first layer is drawn in front).
+- `symbols` (optional): reusable movie clips, each with its own `layers`: `{"Wheel": {"layers": [...]}}`.
+
+### Layers
+
+- `name`, and `keyframes`: a list of keyframes. A layer with one keyframe can give `elements` directly instead.
+- `frames` (optional): how long the layer is. Default: up to its last keyframe. Set it to hold the last keyframe longer, or to make all layers the same length (the movie is as long as its longest layer, then loops).
+- `type`: `"normal"` (default), `"mask"` (its shapes show the layers just below it only where the mask has shapes; `maskCount` says how many layers below it are masked, default 1), or `"guide"` (not shown in the movie).
+- `visible`, `locked` (editor only).
+
+### Keyframes
+
+- `frame`: **frames count from 0**. Frame 0 is the first frame; at 24 fps, frame 47 is the end of the second second.
+- `elements`: what is on the stage from this keyframe until the layer's next keyframe, back to front.
+- `tween`: `"motion"` animates each element from this keyframe to the same element (same `id`) on the next keyframe: position, rotation, scale and alpha. `"shape"` morphs one drawn shape into another (see below). Default `"none"`.
+- `ease`: -100 (start slow) to 100 (end slow) for the tween. Default 0.
+- `label`: a frame label, for `gotoAndPlay("label")` in scripts.
+- `script`: JavaScript run when the playhead enters this frame (a string, or a list of lines). See Scripts.
+
+### Elements
+
+Each element is a shape or a symbol instance placed on the stage:
+
+- `id`: names the element across keyframes, which is what a motion tween follows. Use the same `id` for the same object on each keyframe of a layer. (Without ids, elements are matched by their position in the list.)
+- `x`, `y`: where the element's origin (0, 0) goes on the stage. `rotation` (degrees, clockwise), `scale` or `scaleX` / `scaleY`, `alpha` (0 to 1).
+- `symbol`: a symbol's name, to place an instance of it. Give it a `name` so scripts can find it (`this.getChildByName("name")`).
+- Or a shape, drawn in the element's own coordinates (draw around 0,0 so it turns around its center):
+  - `"rect": {"x": -50, "y": -25, "width": 100, "height": 50, "radius": 8}` (radius is optional; `[x, y, width, height]` also works)
+  - `"circle": {"cx": 0, "cy": 0, "r": 30}` and `"ellipse": {"cx": 0, "cy": 0, "rx": 40, "ry": 20}`
+  - `"polygon": [[0, -40], [35, 20], [-35, 20]]` (closed) and `"polyline": [[0, 0], [50, 20], [100, 0]]` (open)
+  - `"star": {"points": 5, "outer": 50, "inner": 22}`
+  - `"d": "M0 0 C 20 -40, 60 -40, 80 0 Z"`: SVG path data, any SVG path commands.
+  - `fill` (default black when there's no stroke; `"none"` for none), `stroke`, `strokeWidth`.
+  - Several parts: `"paths": [{"circle": {"r": 30}, "fill": "#fc0"}, {"d": "M-12 8 Q0 18 12 8", "stroke": "#000", "strokeWidth": 3}]`, drawn in order.
+- Colors: `"#rgb"`, `"#rrggbb"`, `"#rrggbbaa"`, `"rgb(…)"`, `"rgba(…)"`, or a basic name (white, black, red, orange, gold, skyblue, …).
+- Gradients: `"fill": {"type": "linear", "colors": ["#ff0080", "#7928ca"], "angle": 90}` or `"type": "radial"`. Optional `alphas`, `ratios` (0 to 1) and `box` (`[x, y, width, height]`, default the shape's bounds).
+
+### Shape tweens
+
+A keyframe with `"tween": "shape"` morphs its single shape into the single shape on the next keyframe, colors included. Both shapes must be drawn with the same commands: a circle into a circle or ellipse, a rect into a rect with the same radius setting, a polygon into a polygon with the same number of points, or two `d` paths with the same commands in the same order.
+
+### Symbols
+
+A symbol is a movie clip with its own timeline that plays by itself, looping, wherever it is placed. Use symbols for anything that animates internally (a spinning wheel, a walking character, a blinking eye) and move the instance with motion tweens on the main timeline. Symbols can contain other symbols.
+
+```json
+"symbols": {
+  "Wheel": { "layers": [{ "name": "Tyre", "keyframes": [
+    { "frame": 0, "tween": "motion", "elements": [{ "id": "t", "symbol": "Tyre" }] },
+    { "frame": 4, "tween": "motion", "elements": [{ "id": "t", "symbol": "Tyre", "rotation": 120 }] },
+    { "frame": 8, "tween": "motion", "elements": [{ "id": "t", "symbol": "Tyre", "rotation": 240 }] },
+    { "frame": 11, "elements": [{ "id": "t", "symbol": "Tyre", "rotation": 330 }] }
+  ] }] },
+  "Tyre": { "layers": [{ "elements": [{ "paths": [
+    { "circle": { "r": 20 }, "fill": "#222" },
+    { "d": "M-18 0 L18 0 M0 -18 L0 18", "stroke": "#999", "strokeWidth": 3 }
+  ] }] }] }
+}
+```
+
+Place it with `{"symbol": "Wheel", "name": "front", "x": 100, "y": 300}`. Motion tweens turn the shortest way round, so a full spin needs keyframes less than 180° apart, as above: 0°, 120°, 240°, then 330° on the last frame so the loop back to 0° is one more 30° step.
+
+## Scripts
+
+Frame scripts are JavaScript, run in previews, exported pages and apps (not while scrubbing in the editor). In a script:
+
+- `this` is the timeline the script is on (a MovieClip): `this.stop()`, `this.play()`, `this.gotoAndPlay("label")`, `this.gotoAndStop(5)` (frame numbers in scripts count from 1, as in ActionScript), `this.currentFrame`.
+- `this.getChildByName("name")` finds a named instance; its properties are `x`, `y`, `rotation`, `scaleX`, `scaleY`, `alpha`, `visible`, `buttonMode`.
+- Events: `instance.addEventListener("click", fn)`; also `"mouseDown"`, `"mouseUp"`, `"rollOver"`, `"rollOut"`, and `"enterFrame"` (every frame). Set `buttonMode = true` for a hand cursor.
+- `movie.emit("name", data)` sends an event to the web page or iOS/Android app hosting the movie; `movie.on("name", fn)` receives events the host sends.
+- `stage` is the stage (`stage.stageWidth`, `stage.mouseX`), `flanvas` the Flanvas API (an ActionScript 3 style display list: `new flanvas.Sprite()`, `graphics.beginFill(0xff0000)`, `drawRect`, `addChild`, ...).
+- A script on a frame runs each time the playhead enters that frame, so set up listeners on a frame the movie doesn't loop back to, or `this.stop()` there.
+
+Keep the scripts on a separate layer named "Actions" with no elements.
+
+## Good practice
+
+- Lay out the stage first: background layer at the bottom (last in the list), characters and props above, an "Actions" layer on top.
+- One moving object per layer, so each can tween on its own.
+- Make every layer that should be visible for the whole movie as long as the movie (`frames`).
+- Draw shapes around (0, 0) and position them with `x` and `y`, so rotation and scaling happen around their center.
+- For a loop that doesn't jump, make the last keyframe match the first, one frame before the layer ends.
+- Use `label`s and `movie.emit` for anything an app needs to control or know about.
+
+## Controlling a movie from a page or app
+
+File > Export for apps makes one HTML file. In a web page or iframe, `window.flanvasMovie` (and `flanvasBridge` for iframes and apps) controls it; on iOS use `FlanvasView` from https://github.com/jacksonkr/flanvas-ios and on Android `FlanvasView` from https://github.com/jacksonkr/flanvas-android:
+
+- `play(path)`, `stop(path)`, `gotoAndPlay(frameOrLabel, path)`, `gotoAndStop(frameOrLabel, path)`: path is a dotted list of instance names from the main timeline (`"car.frontWheel"`), or empty for the main timeline.
+- `set(path, {x: 10, alpha: 0.5})`, `get(path, "x")`, `call(path, "methodName", ...args)`, `info(path)`.
+- `on("eventName", handler)` for `movie.emit` events from scripts.
+
+## Exporting without the editor
+
+`node tools/export.mjs animation.flanvas.json out.html [--app]` in a checkout of flanvas-studio (with Flanvas checked out beside it) checks a document and writes a playable HTML file.

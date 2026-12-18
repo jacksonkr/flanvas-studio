@@ -17,6 +17,7 @@
 	<div id="collab-area"><span id="share-status"></span><span id="peers"></span>
 		<button id="btn-play" title="Play in the editor (Enter)">▶ Play</button>
 		<button id="btn-preview" title="Run the movie with its scripts (Ctrl+Enter)">Preview</button>
+		<button id="btn-ai" title="Have an AI assistant (ChatGPT, Claude, Gemini…) make or change this animation">✦ Create with AI</button>
 		<button id="btn-share" class="primary" title="Invite people to edit with you">Share</button>
 	</div>
 </header>
@@ -69,8 +70,8 @@ var ball = this.getChildByName('ball');"></textarea>
 
 <dialog id="welcome">
 	<div class="dlg-head"><h2>◆ Flanvas Studio</h2><button data-act="close" class="mini">✕</button></div>
-	<p class="lede">Draw vector art, animate it on a timeline, and script keyframes, in your browser, alone or with others in real time. Everything is free: there's no account and no server. Your work is saved in this browser.</p>
-	<div class="dlg-actions"><button data-act="new" class="primary">New document</button><button data-act="open">Open a file… (.swf, .html, .flanvas.json)</button></div>
+	<p class="lede">Custom animations for the web and mobile apps. Have any AI assistant draft one, then make it exactly right here: vector art, a timeline with tweens, symbols and scripts, alone or with others in real time. Free, with no account and no server; your work is saved in this browser.</p>
+	<div class="dlg-actions"><button data-act="new" class="primary">New document</button><button data-act="ai">✦ Create with AI</button><button data-act="open">Open a file… (.swf, .html, .flanvas.json)</button></div>
 	<div class="tabs"><button data-tab="start">Recent</button><button data-tab="samples">Samples</button></div>
 	<div data-pane="recent"><div class="recent"></div></div>
 	<div data-pane="samples"><p class="muted">New here? Start with the "Learn Flanvas Studio" samples: each has a Read me layer with notes in its frame 1 script. Converted Flash movies open as editable layers and symbols.</p><div class="samples"></div></div>
@@ -82,6 +83,19 @@ var ball = this.getChildByName('ball');"></textarea>
 	<div class="console"></div>
 </dialog>
 
+<dialog id="ai">
+	<div class="dlg-head"><h2>✦ Create with AI</h2><button data-act="close" class="mini">✕</button></div>
+	<p class="muted small">Works with any AI assistant (ChatGPT, Claude, Gemini, …), nothing to sign up for here: copy a prompt into the assistant, then paste its answer back.</p>
+	<h3>1. Describe the animation</h3>
+	<textarea class="ask" rows="4" placeholder="A rocket that lifts off from a launch pad, with smoke puffs and a starry sky, 4 seconds, loops"></textarea>
+	<label class="check"><input type="checkbox" class="include"> Change the open document instead of starting a new one <span class="muted size"></span></label>
+	<div class="dlg-actions"><button data-act="copy" class="primary">Copy prompt</button><span class="muted small status"></span></div>
+	<h3>2. Paste the assistant's answer</h3>
+	<textarea class="answer" rows="6" spellcheck="false" placeholder='{ "title": "Rocket", "layers": [ … ] }'></textarea>
+	<div class="problems" hidden></div>
+	<div class="dlg-actions"><button data-act="open" class="primary">Open it</button><button data-act="fix" hidden>Copy a fix-it message</button></div>
+	<p class="muted small">The assistant follows the format guide at <a href="llms.txt" target="_blank" rel="noopener">llms.txt</a>; assistants that can browse can read it there directly.</p>
+</dialog>
 <dialog id="share">
 	<div class="dlg-head"><h2>Edit together</h2><button data-act="close" class="mini">✕</button></div>
 	<p>Send this link to anyone you want to edit with. Whoever opens it joins this document live.</p>
@@ -93,6 +107,7 @@ var ball = this.getChildByName('ball');"></textarea>
 <dialog id="help">
 	<div class="dlg-head"><h2>Flanvas Studio</h2><button data-act="close" class="mini">✕</button></div>
 	<div class="about">
+		<p>Custom animations for the web and mobile apps: draft them with any AI assistant, perfect them here, and play them in web pages and iOS and Android apps. <a href="about.html" target="_blank" rel="noopener">How it works</a>.</p>
 		<p>A web-based animation editor in the spirit of the classic Flash authoring tool, built on <a href="https://github.com/jacksonkr/Flanvas" target="_blank" rel="noopener">Flanvas</a>, a JavaScript and canvas take on ActionScript's display list.</p>
 		<p>Movies run on the Flanvas player: shapes, symbols, motion and shape tweens, masks, and JavaScript frame scripts. Imported SWF files keep their compiled ActionScript 1/2, which Flanvas interprets.</p>
 	</div>

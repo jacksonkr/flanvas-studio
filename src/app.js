@@ -11,6 +11,7 @@ import { importPage } from './import-page.js';
 import { buildPlayerHtml, RUNTIME_FILES } from './player-html.js';
 import { SAMPLES } from './samples.js';
 import { TUTORIALS } from './tutorials.js';
+import { normalize } from './normalize.js';
 import { escapeHtml } from './editor/timeline-view.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -299,10 +300,12 @@ const MENUS = {
 		['New document', () => newDoc()],
 		['Open file… (.swf, .html, .flanvas.json)', () => pickFile()],
 		['Open sample…', () => showWelcome('samples')],
+		['Create with AI…', () => showAi()],
 		['Recent documents…', () => showWelcome('recent')],
 		null,
 		['Save a copy to file  (Ctrl+S)', () => saveFile()],
 		['Export HTML page', () => exportHtml()],
+		['Export for apps (iOS, Android, iframe)', () => exportHtml(true)],
 		['Export movie JSON (flanvas-swf)', () => exportMovie()],
 		null,
 		['Import image to stage…', () => pickFile('image/*', (f) => actions.addImage(f))]
@@ -329,7 +332,9 @@ const MENUS = {
 	Help: () => [
 		['Keyboard shortcuts', () => showHelp()],
 		['About Flanvas Studio', () => showHelp(true)],
-		['Flanvas on GitHub', () => window.open('https://github.com/jacksonkr/Flanvas', '_blank', 'noopener')]
+		['Using it with AI, on the web and in apps', () => window.open('about.html', '_blank', 'noopener')],
+		['Format guide for AI assistants (llms.txt)', () => window.open('llms.txt', '_blank', 'noopener')],
+		['Flanvas Studio on GitHub', () => window.open('https://github.com/jacksonkr/flanvas-studio', '_blank', 'noopener')]
 	]
 };
 $('#menubar').innerHTML = Object.keys(MENUS).map(m => `<button data-menu="${m}">${m}</button>`).join('');
@@ -337,6 +342,7 @@ for (const b of document.querySelectorAll('[data-menu]')) b.onclick = () => { co
 $('#btn-play').onclick = () => togglePlay();
 $('#btn-preview').onclick = () => preview();
 $('#btn-share').onclick = () => share();
+$('#btn-ai').onclick = () => showAi();
 
 function menu(x, y, items) {
 	closeMenu();
@@ -443,12 +449,15 @@ function saveFile() {
 	download(slug() + '.flanvas.json', JSON.stringify({ format: M.FORMAT, formatVersion: M.FORMAT_VERSION, document: M.toPlain(store.ydoc) }), 'application/json');
 	toast('Saved a copy. Your work is also saved in this browser automatically.');
 }
-async function exportHtml() {
+async function exportHtml(embed = false) {
 	const inline = {};
 	try {
 		await Promise.all(RUNTIME_FILES.map(async f => { const r = await fetch(new URL(f, FLANVAS)); if (!r.ok) throw new Error(f); inline[f] = await r.text(); }));
 	} catch (e) { toast('Could not load the Flanvas runtime to embed: ' + e.message); return; }
-	download(slug() + '.html', buildPlayerHtml(M.toPlain(store.ydoc), { runtime: { inline } }), 'text/html');
+	const doc = M.toPlain(store.ydoc);
+	if (embed && doc.meta.page) { toast('Code-only pages export as an HTML page; app export is for timeline movies.'); embed = false; }
+	download(slug() + (embed ? '.app' : '') + '.html', buildPlayerHtml(doc, { runtime: { inline }, embed }), 'text/html');
+	if (embed) toast('Add this file to your app and show it with FlanvasView (flanvas-ios / flanvas-android). It fills the view and works offline.', 6000);
 }
 function exportMovie() {
 	const { movie } = compile(M.toPlain(store.ydoc), { includeHidden: true });
@@ -484,10 +493,107 @@ store.on('docchange', () => { if (store.isReady() && $('#doc-title').textContent
 
 function newDoc(plain) { return openDoc(M.uid('d'), plain || M.emptyPlain()); }
 
+/** Opens a document file: saved by Studio, or written by hand or by an AI assistant (llms.txt). */
+async function openWritten(json, title) {
+	let doc = json.format === M.FORMAT ? json.document : null;
+	let notes = [];
+	if (!doc || !doc.timelines) ({ doc, notes } = normalize(json));
+	if (title && (!doc.meta.title || doc.meta.title === 'Untitled')) doc.meta.title = title;
+	await newDoc(doc);
+	if (notes.length) { console.info('[Flanvas Studio] while opening:\n' + notes.join('\n')); toast(notes.length + ' note' + (notes.length > 1 ? 's' : '') + ' (see the console): ' + notes[0], 6000); }
+}
+
+/* --- create with AI: a prompt for any assistant, and its answer pasted back --- */
+
+let llmGuide = null;
+async function guideText() {
+	if (llmGuide === null) {
+		const r = await fetch(new URL('llms.txt', location.href)).catch(() => null);
+		llmGuide = r && r.ok ? await r.text() : '(Read the format guide at https://jacksonkr.github.io/flanvas-studio/llms.txt)';
+	}
+	return llmGuide;
+}
+function aiDocJson() { return JSON.stringify({ format: M.FORMAT, formatVersion: M.FORMAT_VERSION, document: M.toPlain(store.ydoc) }); }
+function showAi() {
+	const dlg = $('#ai');
+	const inc = dlg.querySelector('.include');
+	inc.disabled = !store.isReady();
+	if (inc.disabled) inc.checked = false;
+	const kb = store.isReady() ? Math.round(aiDocJson().length / 1024) : 0;
+	dlg.querySelector('.size').textContent = store.isReady() ? `(“${(M.toPlain(store.ydoc).meta.title || 'Untitled')}”, about ${kb} KB${kb > 150 ? ': large, some assistants may cut it off' : ''})` : '';
+	dlg.querySelector('.status').textContent = '';
+	hideWelcome();
+	if (!dlg.open) dlg.showModal();
+	dlg.querySelector('.ask').focus();
+}
+function aiProblems(text, kind) {
+	const box = $('#ai .problems');
+	box.hidden = !text;
+	box.textContent = text || '';
+	box.classList.toggle('notes', kind === 'notes');
+	$('#ai [data-act=fix]').hidden = kind !== 'errors';
+}
+async function copyText(text) {
+	try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+		const t = document.createElement('textarea');
+		t.value = text; document.body.appendChild(t); t.select();
+		const ok = document.execCommand('copy'); t.remove(); return ok;
+	}
+}
+$('#ai [data-act=close]').onclick = () => $('#ai').close();
+$('#ai [data-act=copy]').onclick = async () => {
+	const dlg = $('#ai');
+	const ask = dlg.querySelector('.ask').value.trim();
+	if (!ask) { dlg.querySelector('.ask').focus(); dlg.querySelector('.status').textContent = 'Describe what you want first.'; return; }
+	const change = dlg.querySelector('.include').checked && store.isReady();
+	const prompt = `You are making an animation for Flanvas Studio, a Flash-style animation editor for the web and mobile apps. Reply with one complete JSON document in the format described in the guide below, inside a single \`\`\`json code block. Make it look polished: a considered color palette, smooth eased motion, and a layout that uses the whole stage.
+
+What I want:
+${ask}
+${change ? `
+Change this document. Keep everything I didn't ask to change, including ids and names, and reply with the whole document:
+\`\`\`json
+${aiDocJson()}
+\`\`\`
+` : ''}
+Format guide (llms.txt):
+
+${await guideText()}`;
+	const ok = await copyText(prompt);
+	dlg.querySelector('.status').textContent = ok ? 'Copied. Paste it into your assistant, then paste its answer below.' : 'Could not copy: your browser blocked the clipboard.';
+};
+$('#ai [data-act=open]').onclick = async () => {
+	const dlg = $('#ai');
+	const raw = dlg.querySelector('.answer').value;
+	const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+	const body = fenced ? fenced[1] : raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+	let json;
+	try { json = JSON.parse(body); } catch (e) { aiProblems('That isn\'t valid JSON (' + e.message + '). Paste the whole answer, including the { and }.', 'errors'); return; }
+	let doc, notes;
+	try { ({ doc, notes } = normalize(json)); } catch (e) { aiProblems(e.message, 'errors'); return; }
+	if (dlg.querySelector('.include').checked && store.isReady()) store.transact((Y) => M.loadPlain(Y, store.ydoc, doc));
+	else await newDoc(doc);
+	aiProblems(notes.length ? 'Opened, with notes:\n- ' + notes.join('\n- ') : '', 'notes');
+	if (!notes.length) { dlg.close(); toast('Opened “' + (doc.meta.title || 'Untitled') + '”. Press Enter to play it, Ctrl+Enter to preview with scripts.'); }
+};
+$('#ai [data-act=fix]').onclick = async () => {
+	const ok = await copyText('Flanvas Studio could not open that document:\n\n' + $('#ai .problems').textContent + '\n\nFix these and reply with the whole corrected JSON document.');
+	$('#ai .status').textContent = ok ? 'Copied the fix-it message: paste it into your assistant.' : '';
+};
+$('#ai').addEventListener('close', () => { aiProblems(''); if (!store.isReady()) showWelcome(); });
+
 async function openSample(path, title) {
 	if (path.startsWith('tutorial:')) {
 		const make = TUTORIALS[path.slice(9)];
 		if (make) { const doc = make(); doc.meta.title = title; await newDoc(doc); }
+		return;
+	}
+	if (path.startsWith('studio:')) {
+		try {
+			const res = await fetch(new URL(path.slice(7), location.href));
+			if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+			await openWritten(await res.json(), title);
+		} catch (e) { toast('Could not open ' + title + ': ' + e.message); console.error(e); }
 		return;
 	}
 	const url = new URL(path, FLANVAS).href;
@@ -514,8 +620,8 @@ async function openFile(file) {
 		const text = await file.text();
 		if (/\.html?$/.test(name)) { await newDoc(importPage(text, new URL('examples/' + file.name, FLANVAS).href)); return; }
 		const json = JSON.parse(text);
-		if (json.format === M.FORMAT) { await newDoc(json.document); return; }
 		if (json.format === 'flanvas-swf') { await newDoc(importSwf(window.FlanvasSWF.revive(json), window.FlanvasSWF, title)); return; }
+		if (json.format === M.FORMAT || json.layers || json.timelines) { await openWritten(json, title); return; }
 		throw new Error('not a Flanvas Studio document, SWF, or flanvas-swf movie');
 	} catch (e) { toast('Could not open ' + file.name + ': ' + e.message); console.error(e); }
 }
@@ -538,6 +644,7 @@ function showWelcome(tab = 'start') {
 	for (const b of dlg.querySelectorAll('[data-forget]')) b.onclick = () => { forget(b.dataset.forget); showWelcome('recent'); };
 	for (const a of dlg.querySelectorAll('[data-sample]')) a.onclick = (e) => { e.preventDefault(); openSample(a.dataset.sample, a.dataset.title); };
 	dlg.querySelector('[data-act=new]').onclick = () => newDoc();
+	dlg.querySelector('[data-act=ai]').onclick = () => showAi();
 	dlg.querySelector('[data-act=open]').onclick = () => pickFile();
 	dlg.querySelector('[data-act=close]').hidden = !store.isReady();
 	dlg.querySelector('[data-act=close]').onclick = hideWelcome;

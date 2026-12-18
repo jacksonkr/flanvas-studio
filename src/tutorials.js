@@ -309,15 +309,19 @@ for (const b of [playButton, stopButton]) b.buttonMode = true; // hand cursor
 playButton.addEventListener('click', () => { star.play(); console.log('play'); });
 stopButton.addEventListener('click', () => { star.stop(); console.log('stop at frame ' + star.currentFrame); });
 
-// Click the star itself to make it bigger.
+// Click the star itself to make it bigger, and tell the page or app hosting the movie.
 star.buttonMode = true;
-star.addEventListener('click', () => { star.scaleX = star.scaleY = star.scaleX >= 1.6 ? 1 : star.scaleX + 0.2; });` })]),
+star.addEventListener('click', () => {
+  star.scaleX = star.scaleY = star.scaleX >= 1.6 ? 1 : star.scaleX + 0.2;
+  movie.emit('starTapped', { scale: star.scaleX }); // an iOS/Android app gets this event
+});` })]),
 		readMe(1, `
 			Scripts and symbols together: the frame 1 script on "Actions" finds the three symbol instances
 			by name and adds click handlers to them.
 			- Press Ctrl+Enter, then click Play, Stop and the star.
 			- Select the star or a button and look at "Instance name" in Properties: that is the name the script uses.
-			- Change the script (Actions tab) and preview again to try your own ideas.`),
+			- Change the script (Actions tab) and preview again to try your own ideas.
+			- movie.emit() sends an event to whatever hosts the movie: a web page, or an iOS or Android app using FlanvasView (File > Export for apps).`),
 		layer('Controls', 1, [key(0, [
 			el('pb', playBtn, at(205, 340), { name: 'playButton' }),
 			el('sb', stopBtn, at(345, 340), { name: 'stopButton' }),
