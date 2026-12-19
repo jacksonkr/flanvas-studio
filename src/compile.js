@@ -135,7 +135,11 @@ function compileTimeline(tl, ctx) {
 				if (p) ops.push({ op: 'remove', depth });
 				ops.push(placeOp(depth, s, false));
 			} else if (JSON.stringify(p.state) !== JSON.stringify(s)) {
-				ops.push(placeOp(depth, s, true));
+				const op = placeOp(depth, s, true);
+				// a move keeps the old color transform unless it gives one: going back to none
+				// (the end of a fade to full opacity) has to say so
+				if (!s.cxform && p.state.cxform) op.cxform = [1, 1, 1, 1, 0, 0, 0, 0];
+				ops.push(op);
 			}
 		}
 		prev = cur;

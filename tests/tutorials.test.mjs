@@ -71,3 +71,16 @@ test('interactive sample: buttons control the star', () => {
 		F.stage.removeChildren();
 	}
 });
+
+test('a fade to full opacity ends fully opaque', async () => {
+	const { normalize } = await import('../src/normalize.js');
+	const r = normalize({ fps: 10, layers: [{ name: 'L', keyframes: [
+		{ frame: 0, tween: 'motion', elements: [{ id: 'a', rect: [0, 0, 10, 10], fill: '#f00', alpha: 0 }] },
+		{ frame: 5, elements: [{ id: 'a', rect: [0, 0, 10, 10], fill: '#f00' }] }
+	], frames: 8 }] });
+	// as the player applies placements: a move keeps the color transform it doesn't replace
+	const { movie } = compile(JSON.parse(JSON.stringify(r.doc || r)));
+	let cx = null;
+	for (const f of movie.timeline.frames) for (const op of f.ops) if (op.op === 'place' && (op.cxform || !op.move)) cx = op.cxform || null;
+	assert.ok(!cx || cx[3] === 1, 'ends at alpha ' + (cx && cx[3]));
+});
