@@ -110,6 +110,7 @@ Keep the scripts on a separate layer named "Actions" with no elements.
 - Draw shapes around (0, 0) and position them with `x` and `y`, so rotation and scaling happen around their center.
 - For a loop that doesn't jump, make the last keyframe match the first, one frame before the layer ends.
 - Use `label`s and `movie.emit` for anything an app needs to control or know about.
+- For apps, Lottie export plays natively (no web view) and keeps shapes, gradients, tweens, symbols, masks, alpha and labels (as markers); it can't keep scripts or filters. Keep app animations to those, and put sections the app plays under `label`s. Give elements the app recolors a `name`.
 
 ## Controlling a movie from a page or app
 
@@ -121,4 +122,4 @@ File > Export for apps makes one HTML file. In a web page or iframe, `window.fla
 
 ## Exporting without the editor
 
-`node tools/export.mjs animation.flanvas.json out.html [--app]` in a checkout of flanvas-studio (with Flanvas checked out beside it) checks a document and writes a playable HTML file.
+`node tools/export.mjs animation.flanvas.json out.html [--app]` in a checkout of flanvas-studio (with Flanvas checked out beside it) checks a document and writes a playable HTML file; `node tools/export.mjs animation.flanvas.json out.json [--transparent]` writes Lottie. https://github.com/jacksonkr/flanvas-studio/blob/main/integrate.md shows how to add either to iOS, Android, web, React Native and Flutter projects.

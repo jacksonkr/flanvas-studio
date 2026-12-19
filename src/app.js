@@ -312,7 +312,7 @@ const MENUS = {
 		['Save a copy to file  (Ctrl+S)', () => saveFile()],
 		['Export HTML page', () => exportHtml()],
 		['Export for apps (iOS, Android, iframe)', () => exportHtml(true)],
-		['Export GIF, video or images…', () => showMedia()],
+		['Export Lottie, GIF, video or images…', () => showMedia()],
 		['Export movie JSON (flanvas-swf)', () => exportMovie()],
 		null,
 		['Import image to stage…', () => pickFile('image/*', (f) => actions.addImage(f))]
@@ -500,11 +500,11 @@ let mediaResult = null, mediaAbort = null, mediaAct = null, mediaUrl = null;
 const hex6 = (c) => '#' + (Array.isArray(c) ? c : [255, 255, 255]).slice(0, 3).map(v => ('0' + (v | 0).toString(16)).slice(-2)).join('');
 function mediaVisibility() {
 	const f = mform.elements, fmt = f.format.value;
-	const animated = !STILL.has(fmt) && !(fmt === 'gif' && f.playback.value === 'static');
+	const animated = !STILL.has(fmt) && fmt !== 'lottie' && !(fmt === 'gif' && f.playback.value === 'static');
 	for (const o of f.background.options) o.disabled = !!o.dataset.not && o.dataset.not.split(' ').includes(fmt);
 	if (f.background.selectedOptions[0].disabled) f.background.value = 'movie';
 	const show = {
-		animated, still: !animated, gif: fmt === 'gif', video: fmt === 'mp4' || fmt === 'webm', jpeg: fmt === 'jpeg', sheet: fmt === 'sprite-sheet',
+		animated, still: !animated && fmt !== 'lottie', lottie: fmt === 'lottie', sized: fmt !== 'lottie', gif: fmt === 'gif', video: fmt === 'mp4' || fmt === 'webm', jpeg: fmt === 'jpeg', sheet: fmt === 'sprite-sheet',
 		bgcolor: f.background.value === 'color', loopcount: f.loopMode.value === 'times', act: f.palette.value === 'custom',
 		gifalpha: fmt === 'gif' && f.background.value === 'transparent'
 	};
@@ -585,7 +585,8 @@ $('#media [data-act=go]').onclick = async () => {
 		if (mediaUrl) URL.revokeObjectURL(mediaUrl);
 		mediaUrl = URL.createObjectURL(new Blob([r.bytes], { type: r.mime }));
 		const box = dlg.querySelector('.preview');
-		if (r.mime.startsWith('image/')) box.innerHTML = `<img alt="Exported image" src="${mediaUrl}">`;
+		if (r.json) await previewLottie(box, r);
+		else if (r.mime.startsWith('image/')) box.innerHTML = `<img alt="Exported image" src="${mediaUrl}">`;
 		else if (r.mime.startsWith('video/')) box.innerHTML = `<video src="${mediaUrl}" controls autoplay loop muted playsinline></video>`;
 		else box.innerHTML = '<ul>' + (r.info.sheet ? `<li>${escapeHtml(r.name.replace(/\.zip$/, ''))}.png: a ${r.info.sheet.w}×${r.info.sheet.h} sheet</li><li>${escapeHtml(r.name.replace(/\.zip$/, ''))}.json: TexturePacker JSON Hash, with animations: ${escapeHtml(r.info.animations.join(', '))}</li>` : `<li>${r.info.frames} PNG files, ${r.info.width}×${r.info.height}</li>`) + '</ul>';
 		const i = r.info;
@@ -601,6 +602,29 @@ $('#media [data-act=go]').onclick = async () => {
 		dlg.querySelector('[data-act=cancel]').hidden = true;
 	}
 };
+/** Plays a Lottie export with lottie-web (loaded the first time), and lists what was left out. */
+let lottieLib = null, lottieAnim = null;
+async function previewLottie(box, r) {
+	if (!lottieLib) lottieLib = new Promise((res, rej) => {
+		const s = document.createElement('script');
+		s.src = 'vendor/lottie_light.min.js';
+		s.onload = () => res(window.lottie);
+		s.onerror = () => { lottieLib = null; rej(new Error('The Lottie preview player did not load')); };
+		document.head.appendChild(s);
+	});
+	const lottie = await lottieLib;
+	if (lottieAnim) lottieAnim.destroy();
+	box.innerHTML = '<div class="lottie-stage"></div><div class="lottie-notes"></div>';
+	const stage = box.querySelector('.lottie-stage');
+	stage.style.aspectRatio = r.info.width + ' / ' + r.info.height;
+	lottieAnim = lottie.loadAnimation({ container: stage, renderer: 'svg', loop: true, autoplay: true, animationData: JSON.parse(JSON.stringify(r.json)) });
+	const notes = [];
+	if (r.info.markers.length) notes.push('<b>Markers</b> (play sections from app code): ' + r.info.markers.map(m => escapeHtml(m.name) + ' (frames ' + m.frame + '–' + (m.frame + m.duration - 1) + ')').join(', '));
+	if (!r.info.loop) notes.push('A frame script stops this movie: play it once in the app (loop off).');
+	for (const w of r.info.warnings) notes.push('⚠ ' + escapeHtml(w));
+	notes.push('Played here by lottie-web, as apps play it. <a href="https://github.com/jacksonkr/flanvas-studio/blob/main/integrate.md" target="_blank" rel="noopener">How to add it to an app</a>');
+	box.querySelector('.lottie-notes').innerHTML = notes.map(n => '<p>' + n + '</p>').join('');
+}
 $('#media [data-act=cancel]').onclick = () => { if (mediaAbort) mediaAbort.abort(); };
 $('#media [data-act=download]').onclick = () => { if (mediaResult) download(mediaResult.name, mediaResult.bytes, mediaResult.mime); };
 $('#media [data-act=close]').onclick = () => { if (mediaAbort) mediaAbort.abort(); $('#media').close(); };

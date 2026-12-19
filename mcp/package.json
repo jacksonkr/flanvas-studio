@@ -1,6 +1,6 @@
 {
   "name": "flanvas-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server that lets Claude and other AI assistants build, check, save and export animations in Flanvas Studio",
   "type": "module",
   "bin": {
@@ -11,6 +11,7 @@
     "server.mjs",
     "bridge.mjs",
     "llms.txt",
+    "integrate.md",
     "README.md"
   ],
   "engines": {
@@ -18,7 +19,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "prepack": "node -e \"require('fs').copyFileSync('../llms.txt', 'llms.txt')\""
+    "prepack": "node -e \"for (const f of ['llms.txt', 'integrate.md']) require('fs').copyFileSync('../' + f, f)\""
   },
   "keywords": [
     "mcp",

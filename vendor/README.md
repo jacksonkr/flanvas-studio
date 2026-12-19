@@ -11,6 +11,8 @@
 | @trystero-p2p/torrent, @trystero-p2p/core | 0.27.0 | MIT, Copyright (c) 2021 Dan Motzenbecker |
 | [@noble/secp256k1](https://github.com/paulmillr/noble-secp256k1) (Nostr signing) | 3.3.0 | MIT, Copyright (c) 2019 Paul Miller |
 
+`lottie_light.min.js` is [lottie-web](https://github.com/airbnb/lottie-web) 5.13.0 (MIT, Copyright (c) 2015 Bodymovin), unchanged; it plays Lottie exports in the export dialog.
+
 `media-libs.js` (loaded only when exporting video) bundles:
 
 | Package | Version | License |

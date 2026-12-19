@@ -93,8 +93,9 @@ function filePath(p, ext, fallback) {
 	return path.resolve(DIR, f);
 }
 
-function guide() {
-	for (const f of [path.join(here, 'llms.txt'), path.join(here, '..', 'llms.txt')]) {
+function guide() { return bundled('llms.txt'); }
+function bundled(name) {
+	for (const f of [path.join(here, name), path.join(here, '..', name)]) {
 		try { return fs.readFileSync(f, 'utf8'); } catch (e) { /* next */ }
 	}
 	return null;
@@ -108,7 +109,8 @@ How to work:
 2. Studio opens and connects by itself on the first tool that needs it (open_studio does it explicitly).
 3. Make a new animation with new_document. To change the open one, call get_document, then edit_document for targeted changes (it keeps everything else, including the user's own edits) or replace_document to rewrite it. Read the document again before editing if the user may have changed it.
 4. Look at your work: render_frames with a few frames (for example [0, 24, 48]) shows them as one picture. Fix what looks wrong. run_movie plays it with scripts and reports console output and events.
-5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page or (kind "app") a movie for iOS/Android apps and iframes, and export_media writes an animated GIF, MP4/WebM video, PNG sequence, sprite sheet or still image.
+5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page or (kind "app") a movie for iOS/Android apps and iframes, and export_media writes Lottie JSON (native vector playback in iOS, Android, React Native, Flutter and web apps), an animated GIF, MP4/WebM video, PNG sequence, sprite sheet or still image.
+6. When the animation is for the user's own app or site: read integration_guide, look at the project to see what it is (Xcode, Gradle, package.json, pubspec.yaml), export Lottie straight into the right folder with export_media's path (an absolute path when the project isn't the working folder), add the player package and the code that plays it, and tell the user what you changed. Use frame labels for sections the app plays by name, and say what the export reports as left out.
 Aim for polished results: a considered palette, eased motion, and a layout that uses the whole stage.`
 });
 
@@ -237,7 +239,7 @@ server.registerTool('show_frame', {
 server.registerTool('save_document', {
 	title: 'Save to a file',
 	description: 'Saves the open document as a .flanvas.json file (it reopens in Studio with File › Open, or with open_file). Relative paths are in the files folder that studio_status shows. Studio also keeps every document in the browser automatically.',
-	inputSchema: { path: z.string().optional().describe('File name or path; the document title by default') }
+	inputSchema: { path: z.string().optional().describe('File to write: relative to the working folder (studio_status shows it) or absolute; the document title by default') }
 }, tool(async ({ path: p }) => {
 	const r = await studio('save');
 	const f = filePath(p, '.flanvas.json', r.name);
@@ -249,7 +251,7 @@ server.registerTool('save_document', {
 server.registerTool('export_html', {
 	title: 'Export HTML',
 	description: 'Exports the open document as one self-contained HTML file that plays offline. kind "web" (default) is a page; "app" fills its view and can be controlled by the host, for iOS and Android apps (FlanvasView from flanvas-ios / flanvas-android) and iframes.',
-	inputSchema: { kind: z.enum(['web', 'app']).optional(), path: z.string().optional() }
+	inputSchema: { kind: z.enum(['web', 'app']).optional(), path: z.string().optional().describe('File to write: relative to the working folder or absolute, e.g. straight into the user\'s project') }
 }, tool(async ({ kind = 'web', path: p }) => {
 	const r = await studio('export', { kind }, 60000);
 	const f = filePath(p, '.html', r.name);
@@ -258,13 +260,13 @@ server.registerTool('export_html', {
 	return text('Wrote ' + f + (kind === 'app' ? '\nIn an app: add it to the bundle/assets and show it with FlanvasView; control it with gotoAndPlay, stop, set and on (see github.com/jacksonkr/flanvas-ios and flanvas-android).' : ''));
 }));
 
-const EXT = { gif: '.gif', mp4: '.mp4', webm: '.webm', 'png-sequence': '.zip', 'sprite-sheet': '.zip', png: '.png', jpeg: '.jpg' };
+const EXT = { lottie: '.json', gif: '.gif', mp4: '.mp4', webm: '.webm', 'png-sequence': '.zip', 'sprite-sheet': '.zip', png: '.png', jpeg: '.jpg' };
 server.registerTool('export_media', {
-	title: 'Export GIF, video or images',
-	description: 'Renders the open document to a file: an animated GIF (with Flash\'s GIF publish options), MP4 (H.264) or WebM (VP9, can be transparent) video, a PNG sequence or sprite sheet (PNG + TexturePacker JSON, with an animation per frame label) in a .zip, or a PNG/JPEG still. Frames are drawn as vectors at the requested size, with frame scripts running. Defaults give the best quality. Frames are counted from 0.',
+	title: 'Export Lottie, GIF, video or images',
+	description: 'Renders the open document to a file: Lottie JSON (format "lottie": vectors that lottie-ios, lottie-android, lottie-react-native, Flutter lottie and lottie-web play natively; labels become markers; reports what it left out), an animated GIF (with Flash\'s GIF publish options), MP4 (H.264) or WebM (VP9, can be transparent) video, a PNG sequence or sprite sheet (PNG + TexturePacker JSON, with an animation per frame label) in a .zip, or a PNG/JPEG still. Frames are drawn as vectors at the requested size, with frame scripts running. Defaults give the best quality. Frames are counted from 0.',
 	inputSchema: {
-		format: z.enum(['gif', 'mp4', 'webm', 'png-sequence', 'sprite-sheet', 'png', 'jpeg']),
-		path: z.string().optional().describe('File to write, relative to the working folder'),
+		format: z.enum(['lottie', 'gif', 'mp4', 'webm', 'png-sequence', 'sprite-sheet', 'png', 'jpeg']),
+		path: z.string().optional().describe('File to write: relative to the working folder (studio_status shows it) or absolute. For an app, write straight into the project, e.g. app/src/main/res/raw/loader.json'),
 		width: z.number().int().positive().optional().describe('Pixels; with only one of width/height the other keeps the proportions'),
 		height: z.number().int().positive().optional(),
 		scale: z.number().positive().optional().describe('Instead of width/height: 2 = twice the movie size'),
@@ -273,7 +275,7 @@ server.registerTool('export_media', {
 		frame: z.number().int().min(0).optional().describe('For png/jpeg and a static GIF: which frame'),
 		fps: z.number().positive().optional().describe('Frame rate (default the movie\'s; GIFs at most 50)'),
 		loops: z.number().int().min(1).optional().describe('Video: play the movie this many times'),
-		background: z.string().optional().describe('"movie" (default), "transparent" (gif, webm, png, png-sequence, sprite-sheet) or "#rrggbb"'),
+		background: z.string().optional().describe('"movie" (default), "transparent" (lottie, gif, webm, png, png-sequence, sprite-sheet; usual for Lottie in apps) or "#rrggbb"'),
 		gif: z.object({
 			playback: z.enum(['animated', 'static']).optional(),
 			loop: z.number().int().min(0).optional().describe('0 = loop forever (default), n = play n times'),
@@ -304,9 +306,27 @@ server.registerTool('export_media', {
 	const i = r.info;
 	const lines = ['Wrote ' + f + ' (' + (bytes.length / 1024).toFixed(1) + ' KB)', i.width + 'x' + i.height + (i.frames > 1 ? ', ' + i.frames + ' frames, ' + i.seconds + ' s at ' + i.fps + ' fps' : '')];
 	if (i.animations) lines.push('Sprite sheet ' + i.sheet.w + 'x' + i.sheet.h + ', animations: ' + i.animations.join(', '));
+	if (format === 'lottie') {
+		lines[1] = i.width + 'x' + i.height + ', ' + i.frames + ' frames, ' + i.seconds + ' s at ' + i.fps + ' fps, ' + (i.loop ? 'loops' : 'play once (a frame script stops it)') + ', ' + i.layers + ' layers';
+		lines.push(i.markers.length ? 'Markers: ' + i.markers.map(m => m.name + ' (frames ' + m.frame + '-' + (m.frame + m.duration - 1) + ')').join(', ') : 'No markers (add frame labels to play sections by name).');
+		if (i.warnings.length) lines.push('Left out of the Lottie file:\n- ' + i.warnings.join('\n- '));
+		lines.push('To use it in an app, see integration_guide.');
+	}
 	const content = [{ type: 'text', text: lines.join('\n') }];
 	if ((format === 'png' || format === 'jpeg') && bytes.length < 1.5e6) content.push({ type: 'image', data: r.base64, mimeType: r.mime });
 	return { content };
+}));
+
+server.registerTool('integration_guide', {
+	title: 'Putting an animation into an app',
+	description: 'How to put an exported animation into the user\'s web page or app: which format (Lottie or HTML), where the file goes in iOS, Android, web, React Native and Flutter projects, the package to add, the code that plays it (looping, sections by marker, runtime colors), and how to check it.',
+	annotations: { readOnlyHint: true }
+}, tool(async () => {
+	const g = bundled('integrate.md');
+	if (g) return text(g);
+	const r = await fetch(new URL('integrate.md', STUDIO)).catch(() => null);
+	if (r && r.ok) return text(await r.text());
+	throw new Error('The guide is not available; it is at https://github.com/jacksonkr/flanvas-studio/blob/main/integrate.md');
 }));
 
 server.registerTool('open_file', {

@@ -10,8 +10,10 @@
 import { buildPlayerHtml } from '../player-html.js';
 import { GifEncoder, ColorHistogram, delays } from './gif.js';
 import { zip } from './zip.js';
+import { toLottie } from '../lottie.js';
 
 export const FORMATS = {
+	lottie: { label: 'Lottie (plays natively on iOS, Android, web)', ext: 'json', mime: 'application/json' },
 	gif: { label: 'Animated GIF', ext: 'gif', mime: 'image/gif' },
 	mp4: { label: 'Video: MP4 (H.264)', ext: 'mp4', mime: 'video/mp4' },
 	webm: { label: 'Video: WebM (VP9)', ext: 'webm', mime: 'video/webm' },
@@ -45,6 +47,7 @@ export async function exportMedia(doc, options, { runtime, onProgress = () => {}
 	if (!fmt) throw new Error('Unknown format "' + o.format + '"; use one of ' + Object.keys(FORMATS).join(', '));
 	if (doc.meta.page) throw new Error('This document is a code-only page (its script draws everything), so it can only be exported as HTML.');
 	if (o.removeGradients) doc = withoutGradients(doc);
+	if (o.format === 'lottie') return lottieExport(doc, o, onProgress);
 	const W0 = doc.meta.width, H0 = doc.meta.height, movieFps = doc.meta.fps || 24;
 	let w = +o.width || 0, h = +o.height || 0;
 	if (!w && !h) { w = W0 * (+o.scale || 1); h = H0 * (+o.scale || 1); }
@@ -122,6 +125,17 @@ export async function exportMedia(doc, options, { runtime, onProgress = () => {}
 	onProgress(1, 'Done');
 	info.bytes = bytes.length;
 	return { name, bytes, mime: fmt.mime, info };
+}
+
+/** Lottie: vectors at any size, so no frames to draw; the warnings say what was left out. */
+function lottieExport(doc, o, onProgress) {
+	onProgress(0, 'Converting');
+	if (/^#[0-9a-f]{6}$/i.test(o.background)) doc = Object.assign({}, doc, { meta: Object.assign({}, doc.meta, { background: hexRgb(o.background) }) });
+	const r = toLottie(doc, { background: o.background !== 'transparent' });
+	const bytes = new TextEncoder().encode(JSON.stringify(r.json));
+	const slug = (doc.meta.title || 'movie').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'movie';
+	onProgress(1, 'Done');
+	return { name: slug + '.json', bytes, mime: 'application/json', json: r.json, info: Object.assign(r.info, { markers: r.markers, warnings: r.warnings, bytes: bytes.length }) };
 }
 
 /* --- the hidden player --- */

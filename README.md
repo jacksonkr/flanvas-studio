@@ -2,7 +2,7 @@
 
 **Custom animations for web and mobile apps. Drafted by AI, perfected by you.**
 
-Describe an animation to ChatGPT, Claude, Gemini or any AI assistant, open what it makes in Flanvas Studio, and adjust every shape, tween and script by hand in a Flash-style editor. Then ship it as one HTML file: embed it in a web page, or play it in iOS and Android apps and control it from Swift, Kotlin or JavaScript.
+Describe an animation to ChatGPT, Claude, Gemini or any AI assistant, open what it makes in Flanvas Studio, and adjust every shape, tween and script by hand in a Flash-style editor. Then ship it as **Lottie**, which iOS, Android, React Native, Flutter and the web play natively as vectors, or as one HTML file with the Flanvas player when it needs scripts. With the Flanvas MCP server, Claude does the whole trip: builds the animation in Studio, exports it into your project and writes the code that plays it.
 
 - **Editor:** https://jacksonkr.github.io/flanvas-studio/
 - **How it works, with a live demo:** https://jacksonkr.github.io/flanvas-studio/about.html
@@ -22,6 +22,7 @@ Assistants and agents that work with files can skip the editor: write a `.flanva
 ```
 node tools/export.mjs animation.flanvas.json animation.html          # a web page
 node tools/export.mjs animation.flanvas.json animation.app.html --app  # for apps and iframes
+node tools/export.mjs animation.flanvas.json animation.json --transparent  # Lottie, for native apps
 ```
 
 The format is forgiving where writers tend to slip: shapes can be SVG path data (any SVG path syntax) or primitives (`rect`, `circle`, `ellipse`, `polygon`, `polyline`, `star`), colors any CSS hex, `rgb()` or basic name, and elements take `x`, `y`, `rotation`, `scale` and `alpha` instead of matrices. Mistakes come back as one list saying where each one is (`src/normalize.js`).
@@ -36,9 +37,15 @@ claude mcp add flanvas -- npx -y flanvas-mcp
 
 For Claude Desktop, see [mcp/README.md](mcp/README.md). Then ask Claude for an animation; it opens Studio and connects (or use File › Work with Claude › Connect). The server runs on your computer and Studio connects to it on `127.0.0.1`, so nothing goes through anyone else's server.
 
+## Lottie: native playback in apps
+
+**File › Export Lottie, GIF, video or images › Lottie** converts the movie to Lottie JSON, the vector format that [lottie-ios](https://github.com/airbnb/lottie-ios), [lottie-android](https://github.com/airbnb/lottie-android), lottie-react-native, Flutter's `lottie` and lottie-web play natively. Shapes, gradients, strokes, motion and shape tweens (eases included, exactly), symbols that loop on their own, masks, alpha and images carry over; frame labels become markers so app code can play sections by name. Frame scripts, filters and text from imported SWFs can't, and the export lists anything it left out. The dialog plays the result with lottie-web, which renders as the native players do.
+
+The tests play every sample both ways (the Flanvas player and the exported Lottie) and compare them frame by frame. [integrate.md](integrate.md) shows how to add the file to iOS, Android, web, React Native and Flutter projects, and is what Claude follows through the MCP server.
+
 ## GIF, video and image export
 
-**File › Export GIF, video or images** draws the movie frame by frame, as vectors at the size you choose (so 2x and 4x exports stay sharp), with frame scripts running:
+The same dialog draws the movie frame by frame, as vectors at the size you choose (so 2x and 4x exports stay sharp), with frame scripts running:
 
 - **Animated GIF**, with Flash's GIF publish settings: size, frame range and rate, loop forever or N times, static or animated, palette (Adaptive, Web snap adaptive, Web 216, or a custom `.act` color table), max colors, dither (Diffusion, Ordered or None), dither solids, interlace, optimize colors, remove gradients, and transparency with an alpha threshold and edge matte. For the best quality it builds a palette per frame (Wu's quantizer with k-means refinement), dithers in serpentine Floyd-Steinberg, stores only what changed between frames, and keeps timing exact despite GIF's 1/100 s delays.
 - **Video:** MP4 (H.264) and WebM (VP9), encoded in the browser with WebCodecs. WebM can be transparent (recorded in real time where WebCodecs can't encode alpha).

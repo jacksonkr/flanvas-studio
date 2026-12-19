@@ -98,14 +98,16 @@ var ball = this.getChildByName('ball');"></textarea>
 	<p class="muted small">Want changes? Ask the assistant in the same chat and paste its new answer here. The prompt carries the format guide, <a href="llms.txt" target="_blank" rel="noopener">llms.txt</a>.</p>
 </dialog>
 <dialog id="media">
-	<div class="dlg-head"><h2>Export GIF, video or images</h2><button data-act="close" class="mini">✕</button></div>
+	<div class="dlg-head"><h2>Export Lottie, GIF, video or images</h2><button data-act="close" class="mini">✕</button></div>
 	<div class="media-grid">
 		<form class="opts" onsubmit="return false">
 			<label class="prop"><span>Format</span><select name="format">
+				<option value="lottie">Lottie: plays natively on iOS, Android and the web</option>
 				<option value="gif">Animated GIF</option><option value="mp4">Video: MP4 (H.264)</option><option value="webm">Video: WebM (VP9)</option>
 				<option value="png-sequence">PNG sequence (.zip)</option><option value="sprite-sheet">Sprite sheet: PNG + JSON (.zip)</option>
 				<option value="png">Image: PNG</option><option value="jpeg">Image: JPEG</option></select></label>
-			<fieldset><legend>Dimensions</legend>
+			<p class="small muted" data-show="lottie">Vector JSON for lottie-ios, lottie-android, React Native, Flutter and lottie-web: sharp at any size, small, and controllable from app code. Frame labels become markers. Frame scripts, filters and SWF text don't carry over; the result lists anything left out.</p>
+			<fieldset data-show="sized"><legend>Dimensions</legend>
 				<div class="prop-grid"><label class="prop"><span>Width (px)</span><input type="number" name="width" min="1" max="8192"></label><label class="prop"><span>Height (px)</span><input type="number" name="height" min="1" max="8192"></label></div>
 				<div class="row-opts"><label class="check"><input type="checkbox" name="keepRatio" checked> Keep proportions</label><span class="sizes"><a href="#" data-scale="0.5">50%</a> <a href="#" data-scale="1">100%</a> <a href="#" data-scale="2">200%</a> <a href="#" data-scale="4">400%</a></span></div>
 			</fieldset>
