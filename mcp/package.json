@@ -1,0 +1,43 @@
+{
+  "name": "flanvas-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets Claude and other AI assistants build, check, save and export animations in Flanvas Studio",
+  "type": "module",
+  "bin": {
+    "flanvas-mcp": "server.mjs"
+  },
+  "main": "server.mjs",
+  "files": [
+    "server.mjs",
+    "bridge.mjs",
+    "llms.txt",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "prepack": "node -e \"require('fs').copyFileSync('../llms.txt', 'llms.txt')\""
+  },
+  "keywords": [
+    "mcp",
+    "claude",
+    "animation",
+    "flash",
+    "flanvas",
+    "model-context-protocol"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacksonkr/flanvas-studio.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://jacksonkr.github.io/flanvas-studio/about.html",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  }
+}

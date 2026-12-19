@@ -63,6 +63,8 @@ export class StageView {
 			this.stage.frameRate = 0.01;
 			this.stage.color = 0x3a3a3c;
 			this.stage.addChild(this.viewport);
+			this.dirty = true; // a document that loaded before the canvas was ready hasn't been drawn
+			this.schedule();
 		} else { this.stage.stageWidth = w; this.stage.stageHeight = h; }
 		if (!this.fitted && this.store.isReady()) this.fit();
 		this.applyView();

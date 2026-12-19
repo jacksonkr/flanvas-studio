@@ -17,6 +17,7 @@
 	<div id="collab-area"><span id="share-status"></span><span id="peers"></span>
 		<button id="btn-play" title="Play in the editor (Enter)">▶ Play</button>
 		<button id="btn-preview" title="Run the movie with its scripts (Ctrl+Enter)">Preview</button>
+		<button id="claude-chip" hidden>✳ Claude</button>
 		<button id="btn-ai" title="Have an AI assistant (ChatGPT, Claude, Gemini…) make or change this animation">✦ Create with AI</button>
 		<button id="btn-share" class="primary" title="Invite people to edit with you">Share</button>
 	</div>
@@ -95,6 +96,19 @@ var ball = this.getChildByName('ball');"></textarea>
 	<div class="problems" hidden></div>
 	<div class="dlg-actions"><button data-act="open" class="primary">Open it</button><button data-act="fix" hidden>Copy a fix-it message</button></div>
 	<p class="muted small">Want changes? Ask the assistant in the same chat and paste its new answer here. The prompt carries the format guide, <a href="llms.txt" target="_blank" rel="noopener">llms.txt</a>.</p>
+</dialog>
+<dialog id="claude">
+	<div class="dlg-head"><h2>✳ Work with Claude</h2><button data-act="close" class="mini">✕</button></div>
+	<p>Ask Claude for whole scenes and finished animations. It builds them right here, checks its work frame by frame, and saves and exports files for you. You see every change as it happens, can keep editing alongside it, and Ctrl+Z undoes its changes.</p>
+	<p class="status-line claude-off"><span class="dot"></span><span class="state">Not connected.</span></p>
+	<div class="dlg-actions"><button data-act="connect" class="primary">Connect</button><button data-act="disconnect" hidden>Disconnect</button></div>
+	<h3>One-time setup</h3>
+	<p class="small">Claude reaches Studio through the Flanvas MCP server, a small program that runs on your computer (it needs <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js</a>). Nothing goes through any other server.</p>
+	<p class="small"><b>Claude Code</b>, in a terminal:</p>
+	<pre>claude mcp add flanvas -- npx -y flanvas-mcp</pre>
+	<p class="small"><b>Claude Desktop</b>: Settings › Developer › Edit Config, and add to <code>mcpServers</code>:</p>
+	<pre>"flanvas": { "command": "npx", "args": ["-y", "flanvas-mcp"] }</pre>
+	<p class="muted small">Then ask Claude something like “Open Flanvas Studio and make a 5-second logo intro for my app.” It opens Studio and connects by itself; if it can't, press Connect here. Your browser may ask whether this page can reach apps on your device: allow it.</p>
 </dialog>
 <dialog id="share">
 	<div class="dlg-head"><h2>Edit together</h2><button data-act="close" class="mini">✕</button></div>

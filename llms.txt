@@ -34,7 +34,7 @@ Reply with one JSON object (no comments, no trailing commas). Minimal example, a
 ### Layers
 
 - `name`, and `keyframes`: a list of keyframes. A layer with one keyframe can give `elements` directly instead.
-- `frames` (optional): how long the layer is. Default: up to its last keyframe. Set it to hold the last keyframe longer, or to make all layers the same length (the movie is as long as its longest layer, then loops).
+- `frames` (optional): how long the layer is. Default: as long as the longest layer of its timeline (and at least up to its last keyframe), so backgrounds and still layers last the whole movie. Set it to end a layer early or to hold its last keyframe longer. The movie is as long as its longest layer, then loops.
 - `type`: `"normal"` (default), `"mask"` (its shapes show the layers just below it only where the mask has shapes; `maskCount` says how many layers below it are masked, default 1), or `"guide"` (not shown in the movie).
 - `visible`, `locked` (editor only).
 
@@ -42,7 +42,7 @@ Reply with one JSON object (no comments, no trailing commas). Minimal example, a
 
 - `frame`: **frames count from 0**. Frame 0 is the first frame; at 24 fps, frame 47 is the end of the second second.
 - `elements`: what is on the stage from this keyframe until the layer's next keyframe, back to front.
-- `tween`: `"motion"` animates each element from this keyframe to the same element (same `id`) on the next keyframe: position, rotation, scale and alpha. `"shape"` morphs one drawn shape into another (see below). Default `"none"`.
+- `tween`: `"motion"` animates each element from this keyframe to the same element (same `id`) on the next keyframe: position, rotation, scale and alpha. The element must be the same shape or symbol on both keyframes (an inline shape with a different color or size is a different shape, and jumps instead of moving): change size with `scale`, fade with `alpha`, and change color or outline with a shape tween. `"shape"` morphs one drawn shape into another (see below). Default `"none"`.
 - `ease`: -100 (start slow) to 100 (end slow) for the tween. Default 0.
 - `label`: a frame label, for `gotoAndPlay("label")` in scripts.
 - `script`: JavaScript run when the playhead enters this frame (a string, or a list of lines). See Scripts.
@@ -94,7 +94,7 @@ Place it with `{"symbol": "Wheel", "name": "front", "x": 100, "y": 300}`. Motion
 
 Frame scripts are JavaScript, run in previews, exported pages and apps (not while scrubbing in the editor). In a script:
 
-- `this` is the timeline the script is on (a MovieClip): `this.stop()`, `this.play()`, `this.gotoAndPlay("label")`, `this.gotoAndStop(5)` (frame numbers in scripts count from 1, as in ActionScript), `this.currentFrame`.
+- `this` is the timeline the script is on (a MovieClip): `this.stop()`, `this.play()`, `this.gotoAndPlay("label")`, `this.gotoAndStop(5)` (frame numbers in scripts count from 1, as in ActionScript), `this.currentFrame`. As in Flash, `stop()`, `play()`, `gotoAndPlay()`, `gotoAndStop()`, `nextFrame()` and `prevFrame()` also work on their own and mean the script's timeline.
 - `this.getChildByName("name")` finds a named instance; its properties are `x`, `y`, `rotation`, `scaleX`, `scaleY`, `alpha`, `visible`, `buttonMode`.
 - Events: `instance.addEventListener("click", fn)`; also `"mouseDown"`, `"mouseUp"`, `"rollOver"`, `"rollOut"`, and `"enterFrame"` (every frame). Set `buttonMode = true` for a hand cursor.
 - `movie.emit("name", data)` sends an event to the web page or iOS/Android app hosting the movie; `movie.on("name", fn)` receives events the host sends.
@@ -107,7 +107,6 @@ Keep the scripts on a separate layer named "Actions" with no elements.
 
 - Lay out the stage first: background layer at the bottom (last in the list), characters and props above, an "Actions" layer on top.
 - One moving object per layer, so each can tween on its own.
-- Make every layer that should be visible for the whole movie as long as the movie (`frames`).
 - Draw shapes around (0, 0) and position them with `x` and `y`, so rotation and scaling happen around their center.
 - For a loop that doesn't jump, make the last keyframe match the first, one frame before the layer ends.
 - Use `label`s and `movie.emit` for anything an app needs to control or know about.

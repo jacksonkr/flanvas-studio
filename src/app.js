@@ -12,6 +12,8 @@ import { buildPlayerHtml, RUNTIME_FILES } from './player-html.js';
 import { SAMPLES } from './samples.js';
 import { TUTORIALS } from './tutorials.js';
 import { normalize } from './normalize.js';
+import { toAuthor, applyOps, restoreKept } from './author.js';
+import { ClaudeLink } from './claude-link.js';
 import { escapeHtml } from './editor/timeline-view.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -301,6 +303,7 @@ const MENUS = {
 		['Open file… (.swf, .html, .flanvas.json)', () => pickFile()],
 		['Open sample…', () => showWelcome('samples')],
 		['Create with AI…', () => showAi()],
+		['Work with Claude (connect)…', () => showClaude()],
 		['Recent documents…', () => showWelcome('recent')],
 		null,
 		['Save a copy to file  (Ctrl+S)', () => saveFile()],
@@ -449,14 +452,23 @@ function saveFile() {
 	download(slug() + '.flanvas.json', JSON.stringify({ format: M.FORMAT, formatVersion: M.FORMAT_VERSION, document: M.toPlain(store.ydoc) }), 'application/json');
 	toast('Saved a copy. Your work is also saved in this browser automatically.');
 }
-async function exportHtml(embed = false) {
+/** One self-contained HTML file: a web page, or (embed) a movie for apps and iframes. */
+async function buildExport(embed) {
 	const inline = {};
-	try {
-		await Promise.all(RUNTIME_FILES.map(async f => { const r = await fetch(new URL(f, FLANVAS)); if (!r.ok) throw new Error(f); inline[f] = await r.text(); }));
-	} catch (e) { toast('Could not load the Flanvas runtime to embed: ' + e.message); return; }
+	await Promise.all(RUNTIME_FILES.map(async f => {
+		const r = await fetch(new URL(f, FLANVAS)).catch(() => null);
+		if (!r || !r.ok) throw new Error('Could not load the Flanvas runtime to embed: ' + f);
+		inline[f] = await r.text();
+	}));
 	const doc = M.toPlain(store.ydoc);
-	if (embed && doc.meta.page) { toast('Code-only pages export as an HTML page; app export is for timeline movies.'); embed = false; }
-	download(slug() + (embed ? '.app' : '') + '.html', buildPlayerHtml(doc, { runtime: { inline }, embed }), 'text/html');
+	if (embed && doc.meta.page) throw new Error('Code-only pages export as an HTML page; app export is for timeline movies.');
+	return { name: slug() + (embed ? '.app' : '') + '.html', html: buildPlayerHtml(doc, { runtime: { inline }, embed }) };
+}
+async function exportHtml(embed = false) {
+	if (embed && store.meta.get('page')) { toast('Code-only pages export as an HTML page; app export is for timeline movies.'); embed = false; }
+	let out;
+	try { out = await buildExport(embed); } catch (e) { toast(e.message); return; }
+	download(out.name, out.html, 'text/html');
 	if (embed) toast('Add this file to your app and show it with FlanvasView (flanvas-ios / flanvas-android). It fills the view and works offline.', 6000);
 }
 function exportMovie() {
@@ -480,6 +492,7 @@ async function openDoc(id, initial) {
 	const key = sharedKey(id);
 	if (key) joinRoom(id, key);
 	setHash(key ? { room: id, key } : { doc: id });
+	claude.docChanged();
 }
 store.on('docready', () => {
 	$('#waiting').hidden = true;
@@ -815,6 +828,129 @@ $('#doc-title').onclick = () => {
 	if (t) { store.transact(() => store.meta.set('title', t)); ui.titleChanged(); }
 };
 $('#logo').onclick = () => showWelcome();
+
+/* ------------------------------------------------------------------------------------------ */
+/* Claude: the Flanvas MCP server on this computer drives Studio (see claude-link.js)          */
+
+const current = () => store.isReady() ? { id: store.docId, title: store.meta.get('title') || 'Untitled' } : null;
+function needDoc() { if (!store.isReady()) throw new Error('No document is open in Studio. Use new_document, or open_document with an id from list_documents.'); }
+function writeView(view, what) {
+	const plain = M.toPlain(store.ydoc);
+	const { doc, notes } = normalize(restoreKept(view, plain));
+	store.transact((Y) => M.loadPlain(Y, store.ydoc, doc));
+	ui.titleChanged();
+	toast('Claude ' + what + '. Ctrl+Z undoes it.', 2500);
+	return { document: current(), notes };
+}
+
+let captures = 0;
+/** Plays the document in a hidden frame that only moves when asked, and takes pictures of it. */
+function capture(kind, args) {
+	needDoc();
+	const doc = M.toPlain(store.ydoc);
+	if (doc.meta.page) throw new Error('This document is a code-only page (its script draws everything), so it can\'t be captured frame by frame. Open the preview (Ctrl+Enter) to see it.');
+	const html = buildPlayerHtml(doc, { runtime: { links: FLANVAS.href }, preview: true, capture: true });
+	return new Promise((resolve, reject) => {
+		const f = document.createElement('iframe');
+		f.setAttribute('sandbox', 'allow-scripts');
+		f.setAttribute('aria-hidden', 'true');
+		f.style.cssText = `position:fixed;left:-20000px;top:0;width:${doc.meta.width}px;height:${doc.meta.height}px;border:0;`;
+		const id = ++captures, logs = [], events = [];
+		const timer = setTimeout(() => done(new Error('The movie did not start within 20 seconds.')), 20000);
+		const onMessage = (e) => {
+			if (e.source !== f.contentWindow) return;
+			const d = e.data || {};
+			if (d.flanvasStudio === 'log') { if (logs.length < 200) logs.push(d.kind + ': ' + String(d.text).slice(0, 500)); }
+			else if (d.flanvas && d.flanvas.type === 'event') { if (events.length < 200) events.push({ name: d.flanvas.name, data: d.flanvas.data }); }
+			else if (d.flanvasStudio === 'failed') done(new Error('The movie failed to start: ' + d.error));
+			else if (d.flanvasStudio === 'ready') f.contentWindow.postMessage(Object.assign({}, args, { flanvasStudio: kind, id }), '*');
+			else if (d.flanvasStudio === 'reply' && d.id === id) done(d.ok ? null : new Error(d.error), d);
+		};
+		function done(err, d) {
+			clearTimeout(timer);
+			removeEventListener('message', onMessage);
+			f.remove();
+			if (err) reject(err);
+			else resolve({ image: d.image.replace(/^data:image\/png;base64,/, ''), frames: d.frames, logs, events });
+		}
+		addEventListener('message', onMessage);
+		f.srcdoc = html;
+		document.body.appendChild(f);
+	});
+}
+
+const claudeCommands = {
+	status: () => ({ document: current(), timeline: store.state.timeline, frame: store.state.frame, url: location.origin + location.pathname }),
+	list_documents: () => recentDocs().map(d => ({ id: d.id, title: d.title, lastOpened: new Date(d.at).toISOString(), shared: !!sharedKey(d.id) })),
+	open_document: async ({ id }) => {
+		if (!recentDocs().some(d => d.id === id)) throw new Error('No document "' + id + '" in this browser. list_documents shows them.');
+		await openDoc(id);
+		return { document: current() };
+	},
+	new_document: async ({ document: d }) => {
+		const { doc, notes } = normalize(d);
+		await newDoc(doc);
+		toast('Claude made “' + (doc.meta.title || 'Untitled') + '”.', 2500);
+		return { document: current(), notes };
+	},
+	get_document: ({ include_shapes = true }) => { needDoc(); return toAuthor(M.toPlain(store.ydoc), { shapes: include_shapes !== false }); },
+	replace_document: async ({ document: d }) => {
+		if (!store.isReady()) return claudeCommands.new_document({ document: d });
+		return writeView(JSON.parse(JSON.stringify(d)), 'changed the document');
+	},
+	edit_document: ({ ops }) => {
+		needDoc();
+		const view = applyOps(toAuthor(M.toPlain(store.ydoc)), ops);
+		return writeView(view, 'made ' + ops.length + ' edit' + (ops.length === 1 ? '' : 's'));
+	},
+	render: ({ frames, mode = 'playback', scale = 1 }) => {
+		needDoc();
+		const list = (Array.isArray(frames) && frames.length ? frames : [store.state.timeline === 'main' ? store.state.frame : 0]).map(Number);
+		if (list.length > 16 || list.some(n => !Number.isInteger(n) || n < 0 || n > 100000)) throw new Error('frames: up to 16 whole numbers from 0');
+		return capture('capture', { frames: list, mode: mode === 'timeline' ? 'timeline' : 'playback', scale });
+	},
+	run: ({ seconds = 3, scale = 1 }) => {
+		needDoc();
+		const n = Math.max(1, Math.min(1200, Math.round((+seconds || 3) * (store.meta.get('fps') || 24))));
+		return capture('run', { frames: n, scale });
+	},
+	show_frame: ({ frame = 0 }) => { needDoc(); if (store.state.timeline !== 'main') ui.exitTimeline('main'); store.set({ frame: Math.max(0, frame | 0), selection: [] }); return { frame: store.state.frame }; },
+	save: () => {
+		needDoc();
+		return { name: slug() + '.flanvas.json', text: JSON.stringify({ format: M.FORMAT, formatVersion: M.FORMAT_VERSION, document: M.toPlain(store.ydoc) }, null, 1) };
+	},
+	export: ({ kind = 'web' }) => { needDoc(); return buildExport(kind === 'app'); },
+	open_json: async ({ json, title }) => { await openWritten(json, title); return { document: current() }; }
+};
+
+const CLAUDE_TEXT = {
+	off: 'Not connected.',
+	connecting: 'Looking for Claude on this computer…',
+	waiting: 'Waiting for Claude. Start Claude with the Flanvas MCP server (setup below); Studio keeps trying while this page is open.',
+	connected: 'Connected to Claude.',
+	replaced: 'Claude is now working with another Studio tab.'
+};
+const claude = new ClaudeLink(claudeCommands, current, (state, info) => {
+	const dlg = $('#claude'), chip = $('#claude-chip');
+	chip.hidden = state === 'off';
+	chip.className = 'claude-' + state;
+	chip.title = CLAUDE_TEXT[state];
+	dlg.querySelector('.state').textContent = CLAUDE_TEXT[state] + (state === 'connected' && info && info.dir ? ' Files Claude saves go to ' + info.dir + '.' : '');
+	dlg.querySelector('.status-line').className = 'status-line claude-' + state;
+	dlg.querySelector('[data-act=connect]').hidden = state !== 'off' && state !== 'replaced';
+	dlg.querySelector('[data-act=disconnect]').hidden = state === 'off' || state === 'replaced';
+	if (state === 'connected') toast('Claude is connected to Studio.', 2500);
+});
+function showClaude() { if (!$('#claude').open) $('#claude').showModal(); }
+$('#claude [data-act=close]').onclick = () => $('#claude').close();
+$('#claude [data-act=connect]').onclick = () => claude.start();
+$('#claude [data-act=disconnect]').onclick = () => claude.stop();
+$('#claude-chip').onclick = () => showClaude();
+store.on('docready', () => claude.docChanged());
+{
+	const port = ClaudeLink.remembered();
+	if (port) claude.start(port);
+}
 
 document.body.classList.remove('loading');
 route();

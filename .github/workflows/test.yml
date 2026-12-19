@@ -16,3 +16,5 @@ jobs:
           node-version: 22
       - run: npm test
         working-directory: flanvas-studio
+      - run: npm ci && npm test
+        working-directory: flanvas-studio/mcp

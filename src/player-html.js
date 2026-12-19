@@ -24,7 +24,7 @@ function hasContent(doc) {
  * window.flanvasBridge lets the host control it (see Flanvas src/control.js). Add #transparent
  * to the page's URL to drop the background color.
  */
-export function buildPlayerHtml(doc, { runtime, preview = false, embed = false }) {
+export function buildPlayerHtml(doc, { runtime, preview = false, embed = false, capture = false }) {
 	const { movie } = compile(doc, { includeHidden: true, scripts: true });
 	const json = scriptSafe(JSON.stringify(movie).replace(/</g, '\\u003c'));
 	const page = doc.meta.page;
@@ -128,12 +128,76 @@ ${runtimeTags}
 </head>
 <body>
 <canvas id="stage" width="${w}" height="${h}"></canvas>
+${capture ? CAPTURE : ''}
 <script>
 flanvas.swf.play(FlanvasSWF.revive(${json}), document.getElementById('stage'), { scripts: true, fit: false })
-	.then(function (handle) { window.flanvasMovie = flanvas.control(handle); flanvas.bridge(window.flanvasMovie); })
-	.catch(function (e) { console.error(e); });
+	.then(function (handle) { window.flanvasMovie = flanvas.control(handle); flanvas.bridge(window.flanvasMovie);${capture ? ' studioCapture(handle);' : ''} })
+	.catch(function (e) { console.error(e);${capture ? " parent.postMessage({ flanvasStudio: 'failed', error: String(e && e.stack || e) }, '*');" : ''} });
 </script>
 </body>
 </html>
 `;
 }
+
+/**
+ * capture: the movie doesn't play by itself. Studio (and through it, Claude) steps it and takes
+ * pictures: {flanvasStudio: 'capture', id, frames: [0-based], mode: 'playback' | 'timeline', scale}
+ * replies with one PNG (a contact sheet when there are several frames), and
+ * {flanvasStudio: 'run', id, frames: n} plays n frames and replies with a picture of the last one.
+ */
+const CAPTURE = `<script>
+flanvas.stage._running = true; // stops the stage's own clock: frames advance only when asked
+function studioCapture(handle) {
+	var root = handle.root, canvas = document.getElementById('stage'), ticks = 0;
+	var W = parseFloat(canvas.style.width) || canvas.width, H = parseFloat(canvas.style.height) || canvas.height;
+	function state(f) { return { frame: f, mainFrame: root.currentFrame - 1, playing: !!root.isPlaying }; }
+	function sheet(shots, scale) {
+		var w = Math.max(1, Math.round(W * scale)), h = Math.max(1, Math.round(H * scale));
+		var many = shots.length > 1, cols = many ? Math.min(4, shots.length) : 1, rows = Math.ceil(shots.length / cols);
+		var lab = many ? 18 : 0, gap = many ? 6 : 0;
+		var out = document.createElement('canvas');
+		out.width = cols * w + (cols - 1) * gap; out.height = rows * (h + lab) + (rows - 1) * gap;
+		var c = out.getContext('2d');
+		if (many) { c.fillStyle = '#ffffff'; c.fillRect(0, 0, out.width, out.height); }
+		shots.forEach(function (s, i) {
+			var x = (i % cols) * (w + gap), y = Math.floor(i / cols) * (h + lab + gap);
+			c.drawImage(s.img, x, y + lab, w, h);
+			if (many) { c.fillStyle = '#333'; c.font = '12px sans-serif'; c.fillText('frame ' + s.frame + (s.mainFrame !== s.frame ? ' (main timeline on ' + s.mainFrame + ')' : ''), x + 2, y + 13); }
+		});
+		return out.toDataURL('image/png');
+	}
+	function shot(f) {
+		var img = document.createElement('canvas');
+		img.width = canvas.width; img.height = canvas.height;
+		img.getContext('2d').drawImage(canvas, 0, 0);
+		return Object.assign(state(f), { img: img });
+	}
+	addEventListener('message', function (e) {
+		var d = e.data;
+		if (!d || e.source !== parent || (d.flanvasStudio !== 'capture' && d.flanvasStudio !== 'run')) return;
+		function reply(o) { o.flanvasStudio = 'reply'; o.id = d.id; parent.postMessage(o, '*'); }
+		try {
+			var scale = Math.max(0.1, Math.min(2, +d.scale || 1));
+			var shots = [];
+			if (d.flanvasStudio === 'run') {
+				for (var i = 0; i < d.frames; ++i) { flanvas.stage._tick(); ++ticks; }
+				flanvas.stage.render();
+				shots.push(shot(ticks));
+			} else {
+				// playback can only move forward, so frames are taken in time order and laid out as asked
+				var taken = {};
+				d.frames.slice().sort(function (a, b) { return a - b; }).forEach(function (f) {
+					if (taken[f]) return;
+					if (d.mode === 'timeline') { root.gotoAndStop(f + 1); flanvas.stage.render(); }
+					else { while (ticks < f) { flanvas.stage._tick(); ++ticks; } flanvas.stage.render(); }
+					taken[f] = shot(f);
+				});
+				d.frames.forEach(function (f) { shots.push(taken[f]); });
+			}
+			reply({ ok: true, image: sheet(shots, scale), frames: shots.map(function (s) { return { frame: s.frame, mainFrame: s.mainFrame, playing: s.playing }; }) });
+		} catch (err) { reply({ ok: false, error: String(err && err.stack || err) }); }
+	});
+	flanvas.stage.render();
+	parent.postMessage({ flanvasStudio: 'ready' }, '*');
+}
+</script>`;

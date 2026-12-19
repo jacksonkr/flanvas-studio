@@ -129,3 +129,33 @@ test('the "Made with AI" samples open and play', async () => {
 		assert.notStrictEqual(frames[0], frames[29], p + ' moves');
 	}
 });
+
+test('a motion tween between different shapes gets a note', () => {
+	const { notes } = normalize({ layers: [{ name: 'Sun', keyframes: [
+		{ frame: 0, tween: 'motion', elements: [{ id: 'sun', circle: { r: 40 }, fill: '#ff9f1c', y: 300 }] },
+		{ frame: 47, elements: [{ id: 'sun', circle: { r: 40 }, fill: '#ffd166', y: 110 }] }
+	] }] });
+	assert.strictEqual(notes.length, 1);
+	assert.match(notes[0], /layers\[0\] "Sun": element "sun" is a different shape or symbol on frame 47 than on frame 0/);
+});
+
+test('layers without a length last as long as the timeline', () => {
+	const { doc } = normalize({ layers: [
+		{ name: 'Ball', keyframes: [{ frame: 0, elements: [{ circle: { r: 5 }, fill: 'red' }] }, { frame: 30 }] },
+		{ name: 'Short', frames: 10, keyframes: [{ frame: 0 }] },
+		{ name: 'Sky', keyframes: [{ frame: 0, elements: [{ rect: [0, 0, 550, 400], fill: 'skyblue' }] }] }
+	] });
+	assert.deepStrictEqual(doc.timelines.main.layers.map(l => l.frames), [31, 10, 31]);
+});
+
+test('a vertical linear gradient spans the height', () => {
+	const { doc } = normalize({ layers: [{ elements: [{ rect: { x: 0, y: 0, width: 800, height: 450 }, fill: { type: 'linear', colors: ['#000', '#fff'], angle: 90 } }] }] });
+	const m = Object.values(doc.chars)[0].paths[0].fill.matrix;
+	assert.ok(Math.abs(Math.hypot(m[0], m[1]) * 1638.4 - 450) < 1e-6, 'length along the gradient is the height');
+});
+
+test('fields that do nothing get a note', () => {
+	const { notes } = normalize({ chars: { dot: { circle: { r: 3 }, fill: 'red' } }, layers: [{ name: 'L', elements: [{ id: 'a', char: 'dot', fill: 'blue', colour: 'x' }] }] });
+	assert.match(notes.join('\n'), /ignored fill because the element uses the character "dot"/);
+	assert.match(notes.join('\n'), /ignored unknown field colour/);
+});

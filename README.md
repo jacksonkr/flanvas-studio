@@ -26,6 +26,16 @@ node tools/export.mjs animation.flanvas.json animation.app.html --app  # for app
 
 The format is forgiving where writers tend to slip: shapes can be SVG path data (any SVG path syntax) or primitives (`rect`, `circle`, `ellipse`, `polygon`, `polyline`, `star`), colors any CSS hex, `rgb()` or basic name, and elements take `x`, `y`, `rotation`, `scale` and `alpha` instead of matrices. Mistakes come back as one list saying where each one is (`src/normalize.js`).
 
+## Working with Claude in Studio
+
+With the Flanvas MCP server ([mcp/](mcp/), `flanvas-mcp` on npm), Claude works directly in Studio. It builds whole scenes while you watch, looks at its own frames to fix what's off, and saves and exports files for you. Your edits and Claude's go into the same document, and Ctrl+Z undoes Claude's changes.
+
+```
+claude mcp add flanvas -- npx -y flanvas-mcp
+```
+
+For Claude Desktop, see [mcp/README.md](mcp/README.md). Then ask Claude for an animation; it opens Studio and connects (or use File › Work with Claude › Connect). The server runs on your computer and Studio connects to it on `127.0.0.1`, so nothing goes through anyone else's server.
+
 ## Using animations in web pages and apps
 
 **File > Export for apps** writes one self-contained HTML file that fills its view, plays offline, and exposes a control API (Flanvas `src/control.js`):

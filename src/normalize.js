@@ -26,6 +26,10 @@ const NAMED = {
 	silver: '#c0c0c0', maroon: '#800000', olive: '#808000', skyblue: '#87ceeb', transparent: '#00000000'
 };
 
+const GEOMETRY = ['paths', 'shape', 'd', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'star'];
+const STYLE = ['fill', 'stroke', 'strokeWidth', 'line'];
+const ELEMENT_KEYS = new Set(['id', 'name', 'char', 'symbol', 'x', 'y', 'scale', 'scaleX', 'scaleY', 'rotation', 'alpha', 'matrix', 'cxform', 'filters', 'blend', 'ratio', 'clipActions', 'visible', 'z', ...GEOMETRY, ...STYLE]);
+
 export function normalize(input) {
 	const notes = [];
 	const errors = [];
@@ -133,6 +137,10 @@ export function normalize(input) {
 					const ew = kw + '.elements[' + z + ']';
 					if (!e || typeof e !== 'object') { errors.push(ew + ': not an object'); return; }
 					let char = charRef(e, ew);
+					const unused = char ? GEOMETRY.concat(STYLE).filter(x => e[x] !== undefined) : [];
+					if (unused.length) notes.push(ew + ': ignored ' + unused.join(', ') + ' because the element uses ' + (e.symbol !== undefined ? 'the symbol "' + e.symbol + '"' : 'the character "' + e.char + '"') + '. To change how it looks, draw the whole shape on the element instead, or redraw the character');
+					const unknown = Object.keys(e).filter(x => !ELEMENT_KEYS.has(x));
+					if (unknown.length) notes.push(ew + ': ignored unknown field' + (unknown.length > 1 ? 's ' : ' ') + unknown.join(', '));
 					if (!char && (e.paths || e.shape || e.d || e.rect || e.circle || e.ellipse || e.polygon || e.polyline || e.star)) {
 						const def = e.shape || e;
 						char = addShape(normalizePaths(def.paths || [pickPath(def)], ew, errors, notes));
@@ -157,6 +165,7 @@ export function normalize(input) {
 			const frames = l.frames !== undefined ? +l.frames : last + 1;
 			if (!(frames > last)) notes.push(where + ': "frames" was ' + l.frames + ' but a keyframe is on frame ' + last + ', so the layer is ' + (last + 1) + ' frames long');
 			layer.frames = Math.max(Number.isInteger(frames) ? frames : last + 1, last + 1);
+			if (l.frames === undefined) layer.auto = true; // stretched to the timeline's length below
 			if (!layer.keyframes.length || layer.keyframes[0].frame !== 0) {
 				layer.keyframes.unshift({ id: uid('K'), frame: 0, tween: 'none', ease: 0, label: '', script: '', elements: {} });
 			}
@@ -164,6 +173,12 @@ export function normalize(input) {
 				const k = layer.keyframes[i], n = layer.keyframes[i + 1];
 				if (k.tween === 'none') continue;
 				if (!n) { notes.push(where + ': the keyframe on frame ' + k.frame + ' has a tween but no keyframe after it to tween to'); continue; }
+				if (k.tween === 'motion') {
+					for (const e of Object.values(k.elements)) {
+						const m = n.elements[e.id];
+						if (m && m.char !== e.char) notes.push(where + ': element "' + e.id + '" is a different shape or symbol on frame ' + n.frame + ' than on frame ' + k.frame + ', so the motion tween can\'t move it (it jumps). Keep the shape the same and change scale or alpha; to change its color or form, use a shape tween');
+					}
+				}
 				if (k.tween === 'shape') {
 					const a = Object.values(k.elements), b = Object.values(n.elements);
 					if (a.length !== 1 || b.length !== 1 || !lerpShapes(doc.chars[a[0].char], doc.chars[b[0].char], 0.5)) {
@@ -173,6 +188,8 @@ export function normalize(input) {
 			}
 			return layer;
 		});
+		const length = Math.max(1, ...layers.map(l => l.frames));
+		for (const l of layers) { if (l.auto) l.frames = length; delete l.auto; }
 		doc.timelines[tlId] = { layers };
 	}
 	for (const [id, ch] of Object.entries(doc.chars)) if (ch.type === 'symbol' && !doc.timelines[id]) { doc.timelines[id] = { layers: [{ id: uid('L'), name: 'Layer 1', type: 'normal', visible: true, locked: false, frames: 1, keyframes: [{ id: uid('K'), frame: 0, tween: 'none', ease: 0, label: '', script: '', elements: {} }] }] }; notes.push('symbol "' + ch.name + '" had no timeline; it is empty'); }
@@ -335,7 +352,10 @@ function fillStyle(f, bounds, where, errors) {
 			const box = f.box ? (Array.isArray(f.box) ? { x: f.box[0], y: f.box[1], width: f.box[2], height: f.box[3] } : f.box) : bounds;
 			const w = +box.width || 1, h = +box.height || 1, rot = (+f.angle || 0) * Math.PI / 180;
 			const c = Math.cos(rot), s = Math.sin(rot);
-			const matrix = [w / 1638.4 * c, w / 1638.4 * s, -h / 1638.4 * s, h / 1638.4 * c, (+box.x || 0) + w / 2, (+box.y || 0) + h / 2];
+			// a linear gradient runs across the whole box in its direction: at 90° that's the height
+			const along = type === 'radial' ? w : Math.abs(w * c) + Math.abs(h * s);
+			const across = type === 'radial' ? h : Math.abs(w * s) + Math.abs(h * c);
+			const matrix = [along / 1638.4 * c, along / 1638.4 * s, -across / 1638.4 * s, across / 1638.4 * c, (+box.x || 0) + w / 2, (+box.y || 0) + h / 2];
 			return { type: type === 'radial' ? 'radial' : 'linear', matrix, stops, spread: 'pad', interp: 'rgb', focal: +f.focal || 0 };
 		}
 	}

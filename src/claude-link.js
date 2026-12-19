@@ -1,0 +1,123 @@
+/**
+ * The link between Studio and Claude (or any AI assistant that runs the Flanvas MCP server,
+ * the flanvas-mcp package in this repository's mcp/ folder).
+ *
+ * The MCP server runs on the user's own computer and listens on 127.0.0.1. This page connects
+ * to it with a WebSocket; nothing goes through any other server. The server sends requests
+ * ({type: 'request', id, cmd, args}); Studio carries them out on the open document, as the
+ * user's own edits (so Ctrl+Z undoes them, and people editing together see them), and answers
+ * ({type: 'response', id, ok, value | error}).
+ *
+ * The server only accepts pages from Studio's own address (or localhost), so other web sites
+ * can't use it.
+ */
+
+export const PORTS = [7428, 7429, 7430, 7431, 7432, 7433, 7434, 7435, 7436, 7437];
+const KEY = 'flanvas-studio:claude';
+const PROTOCOL = 1;
+
+export class ClaudeLink {
+	/**
+	 * @param commands {name: async (args) => value}
+	 * @param current  () => {id, title} of the open document, or null
+	 * @param onState  (state, info) with state 'off' | 'connecting' | 'connected' | 'waiting' | 'replaced'
+	 */
+	constructor(commands, current, onState) {
+		this.commands = commands;
+		this.current = current;
+		this.onState = onState;
+		this.ws = null;
+		this.want = false;
+		this.port = null;
+		this.state = 'off';
+		this.info = null;
+	}
+
+	/** Port from ?claude=PORT, or the one this tab used before a reload. */
+	static remembered() {
+		const q = new URLSearchParams(location.search).get('claude');
+		if (q !== null) return +q || PORTS[0];
+		const s = sessionStorage.getItem(KEY);
+		return s ? +s || PORTS[0] : null;
+	}
+
+	start(port) {
+		this.want = true;
+		clearTimeout(this.timer);
+		if (this.ws) return;
+		this.attempt(port ? [port, ...PORTS.filter(p => p !== port)] : PORTS);
+	}
+
+	stop() {
+		this.want = false;
+		clearTimeout(this.timer);
+		sessionStorage.removeItem(KEY);
+		const ws = this.ws;
+		this.ws = null;
+		if (ws) ws.close();
+		this.set('off');
+	}
+
+	set(state) { this.state = state; this.onState(state, this.info); }
+
+	attempt(ports) {
+		if (this.state !== 'waiting') this.set('connecting');
+		let i = 0;
+		const next = () => {
+			if (!this.want || this.ws) return;
+			if (i >= ports.length) {
+				this.set('waiting');
+				const again = this.port ? [this.port, ...PORTS.filter(p => p !== this.port)] : PORTS;
+				this.timer = setTimeout(() => this.attempt(again), 3000);
+				return;
+			}
+			const port = ports[i++];
+			let ws;
+			try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { next(); return; }
+			let welcomed = false;
+			const giveUp = setTimeout(() => { if (!welcomed) ws.close(); }, 2500);
+			ws.onmessage = (e) => {
+				let m;
+				try { m = JSON.parse(e.data); } catch (err) { return; }
+				if (!welcomed) {
+					if (m.type !== 'welcome' || m.server !== 'flanvas-mcp') { ws.close(); return; }
+					welcomed = true;
+					clearTimeout(giveUp);
+					this.ws = ws; this.port = port; this.info = m;
+					sessionStorage.setItem(KEY, String(port));
+					this.send({ type: 'hello', app: 'flanvas-studio', protocol: PROTOCOL, url: location.href, doc: this.current() });
+					this.set('connected');
+					return;
+				}
+				this.message(m);
+			};
+			ws.onclose = () => {
+				clearTimeout(giveUp);
+				if (!welcomed) { next(); return; }
+				if (this.ws !== ws) return;
+				this.ws = null;
+				if (this.want) { this.set('waiting'); this.timer = setTimeout(() => this.attempt([port, ...PORTS.filter(p => p !== port)]), 2000); }
+			};
+		};
+		next();
+	}
+
+	send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
+
+	/** Tells the server which document is open now. */
+	docChanged() { this.send({ type: 'doc', doc: this.current() }); }
+
+	async message(m) {
+		if (m.type === 'replaced') { this.want = false; this.ws = null; sessionStorage.removeItem(KEY); this.set('replaced'); return; }
+		if (m.type !== 'request') return;
+		let reply;
+		try {
+			const fn = Object.prototype.hasOwnProperty.call(this.commands, m.cmd) ? this.commands[m.cmd] : null;
+			if (!fn) throw new Error('This Studio page does not know "' + m.cmd + '". Reload it to get the latest version.');
+			reply = { type: 'response', id: m.id, ok: true, value: await fn(m.args || {}) };
+		} catch (e) {
+			reply = { type: 'response', id: m.id, ok: false, error: e && e.message ? e.message : String(e) };
+		}
+		this.send(reply);
+	}
+}

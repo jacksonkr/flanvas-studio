@@ -1,0 +1,277 @@
+#!/usr/bin/env node
+/**
+ * flanvas-mcp: an MCP server that lets Claude (or any MCP client) work in Flanvas Studio.
+ *
+ * It talks to the client over stdio and to Studio, open in the user's browser, over a local
+ * WebSocket (bridge.mjs). Studio does the work on the open document, so the user sees every
+ * change live and can undo it.
+ *
+ *   flanvas-mcp [--dir PATH] [--port N] [--studio URL] [--no-open]
+ *
+ *   --dir     where saved and exported files go (default: the current folder, or
+ *             Documents/Flanvas when the current folder is a system folder)
+ *   --port    the first port to try for Studio's connection (default 7428)
+ *   --studio  Studio's address (default https://jacksonkr.github.io/flanvas-studio/)
+ *   --no-open never open the browser; the user opens Studio and presses Connect
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import { Bridge, PORTS } from './bridge.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const pkg = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8'));
+
+function arg(name, def) {
+	const i = process.argv.indexOf('--' + name);
+	return i > 0 && process.argv[i + 1] !== undefined ? process.argv[i + 1] : def;
+}
+const STUDIO = new URL(arg('studio', process.env.FLANVAS_STUDIO_URL || 'https://jacksonkr.github.io/flanvas-studio/'));
+const NO_OPEN = process.argv.includes('--no-open');
+const FIRST_PORT = +arg('port', 0) || PORTS[0];
+const DIR = path.resolve(arg('dir', process.env.FLANVAS_MCP_DIR || defaultDir()));
+
+function defaultDir() {
+	const cwd = process.cwd();
+	const unsuitable = cwd === path.parse(cwd).root || /system32|program files|[\\/]appdata[\\/]|[\\/]applications[\\/]/i.test(cwd);
+	return unsuitable ? path.join(os.homedir(), 'Documents', 'Flanvas') : cwd;
+}
+const log = (...a) => console.error('[flanvas-mcp]', ...a);
+
+const bridge = new Bridge({ origins: [STUDIO.origin], dir: DIR, version: pkg.version });
+const port = await bridge.listen(Array.from({ length: 10 }, (_, i) => FIRST_PORT + i));
+log('waiting for Flanvas Studio on ws://127.0.0.1:' + port + '; files go to ' + DIR);
+bridge.on('connected', (c) => log('Studio connected' + (c.doc ? ': ' + c.doc.title : '')));
+bridge.on('disconnected', () => log('Studio disconnected'));
+
+const studioLink = (docId) => {
+	const u = new URL(STUDIO.href);
+	u.searchParams.set('claude', String(port));
+	if (docId) u.hash = 'doc=' + encodeURIComponent(docId);
+	return u.href;
+};
+
+function openBrowser(url) {
+	const [cmd, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+		: process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+	try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(); return true; } catch (e) { log('could not open a browser:', e.message); return false; }
+}
+
+let opened = false;
+async function openStudio(docId) {
+	if (bridge.connected) return true;
+	if (!NO_OPEN) { opened = openBrowser(studioLink(docId)) || opened; }
+	return bridge.waitForClient(NO_OPEN ? 5000 : 30000);
+}
+
+const notConnected = () => 'Flanvas Studio is not connected. ' + (NO_OPEN
+	? 'Ask the user to open ' + studioLink() + ' (or press Connect in Studio\'s "✳ Claude" dialog).'
+	: 'Call open_studio, or ask the user to open ' + studioLink() + '. If the browser asks whether the page may reach apps on this device, the user should allow it.');
+
+/** Sends a command to Studio, opening Studio first if this session never has. */
+async function studio(cmd, args, ms) {
+	if (!bridge.connected) {
+		const ok = opened || NO_OPEN ? await bridge.waitForClient(4000) : await openStudio();
+		if (!ok) throw new Error(notConnected());
+	}
+	return bridge.request(cmd, args, ms);
+}
+
+const text = (v) => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v, null, 1) }] });
+const failed = (e) => ({ isError: true, content: [{ type: 'text', text: e && e.message ? e.message : String(e) }] });
+const tool = (fn) => async (args) => { try { return await fn(args || {}); } catch (e) { return failed(e); } };
+
+/** A path inside DIR (or absolute), with the extension it must have. */
+function filePath(p, ext, fallback) {
+	let f = p ? String(p) : fallback;
+	if (!f.toLowerCase().endsWith(ext)) f += ext;
+	return path.resolve(DIR, f);
+}
+
+function guide() {
+	for (const f of [path.join(here, 'llms.txt'), path.join(here, '..', 'llms.txt')]) {
+		try { return fs.readFileSync(f, 'utf8'); } catch (e) { /* next */ }
+	}
+	return null;
+}
+
+const server = new McpServer({ name: 'flanvas', version: pkg.version }, {
+	instructions: `Flanvas Studio is a Flash-style animation editor that runs in the user's browser; its movies play on web pages and in iOS and Android apps. These tools build and edit animations in it directly: the user watches your changes happen live, can edit alongside you, and can undo your changes with Ctrl+Z.
+
+How to work:
+1. Read format_guide once: it describes the document format (layers, keyframes, tweens, shapes, symbols, scripts). Frames count from 0 in documents and in these tools.
+2. Studio opens and connects by itself on the first tool that needs it (open_studio does it explicitly).
+3. Make a new animation with new_document. To change the open one, call get_document, then edit_document for targeted changes (it keeps everything else, including the user's own edits) or replace_document to rewrite it. Read the document again before editing if the user may have changed it.
+4. Look at your work: render_frames with a few frames (for example [0, 24, 48]) shows them as one picture. Fix what looks wrong. run_movie plays it with scripts and reports console output and events.
+5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page or (kind "app") a movie for iOS/Android apps and iframes.
+Aim for polished results: a considered palette, eased motion, and a layout that uses the whole stage.`
+});
+
+const doc = z.record(z.string(), z.any());
+
+server.registerTool('format_guide', {
+	title: 'Flanvas document format',
+	description: 'The guide to the Flanvas Studio document format (llms.txt). Read it before writing or editing documents.',
+	annotations: { readOnlyHint: true }
+}, tool(async () => {
+	const g = guide();
+	if (g) return text(g);
+	const r = await fetch(new URL('llms.txt', STUDIO)).catch(() => null);
+	if (r && r.ok) return text(await r.text());
+	throw new Error('The format guide is not available; it is at ' + new URL('llms.txt', STUDIO).href);
+}));
+
+server.registerTool('open_studio', {
+	title: 'Open Flanvas Studio',
+	description: 'Opens Flanvas Studio in the user\'s browser (optionally on a document id from list_documents) and waits for it to connect. Does nothing if Studio is already connected.',
+	inputSchema: { document_id: z.string().optional().describe('A document to open') }
+}, tool(async ({ document_id }) => {
+	if (bridge.connected) {
+		if (document_id) return text(await bridge.request('open_document', { id: document_id }));
+		return text({ connected: true, document: bridge.client.doc });
+	}
+	if (!(await openStudio(document_id))) throw new Error(notConnected());
+	return text({ connected: true, document: bridge.client.doc, files: DIR });
+}));
+
+server.registerTool('studio_status', {
+	title: 'Studio status',
+	description: 'Whether Studio is connected, which document is open, where files are saved, and the link that opens Studio.',
+	annotations: { readOnlyHint: true }
+}, tool(async () => {
+	const s = { connected: bridge.connected, link: studioLink(), files: DIR };
+	if (bridge.connected) Object.assign(s, await bridge.request('status'));
+	return text(s);
+}));
+
+server.registerTool('list_documents', {
+	title: 'List documents',
+	description: 'The documents saved in Studio in the user\'s browser, most recent first.',
+	annotations: { readOnlyHint: true }
+}, tool(async () => text(await studio('list_documents'))));
+
+server.registerTool('open_document', {
+	title: 'Open a document',
+	description: 'Opens one of the documents from list_documents in Studio.',
+	inputSchema: { id: z.string() }
+}, tool(async ({ id }) => text(await studio('open_document', { id }))));
+
+server.registerTool('new_document', {
+	title: 'New document',
+	description: 'Creates a new document in Studio from a document in the format of format_guide, and opens it. Returns notes about anything that was assumed; mistakes come back as an error listing each problem.',
+	inputSchema: { document: doc.describe('The whole document: {title, width, height, fps, background, symbols?, layers}') }
+}, tool(async ({ document }) => text(await studio('new_document', { document }))));
+
+server.registerTool('get_document', {
+	title: 'Read the open document',
+	description: 'The document open in Studio, in the format of format_guide, with every id. Shapes are stored as path data; pass include_shapes: false to leave them out (as {"keep": true}) when you only need the structure. Characters too big to show (images, fonts) are also {"keep": true}; leave those as they are and they are kept when you write the document back.',
+	inputSchema: { include_shapes: z.boolean().optional() },
+	annotations: { readOnlyHint: true }
+}, tool(async ({ include_shapes }) => text(await studio('get_document', { include_shapes }))));
+
+server.registerTool('replace_document', {
+	title: 'Replace the open document',
+	description: 'Replaces the open document with this one (one undoable step for the user). Keep the ids of what stays the same. Use edit_document for small changes.',
+	inputSchema: { document: doc }
+}, tool(async ({ document }) => text(await studio('replace_document', { document }))));
+
+server.registerTool('edit_document', {
+	title: 'Edit the open document',
+	description: `Applies small edits to the open document, in order, as one undoable step. Layers are named by name or id; "timeline" is a symbol name (the main timeline by default); frames count from 0. Elements, keyframes and layers are written as in format_guide. Ops:
+- {op: "set_document", title?, width?, height?, fps?, background?}
+- {op: "add_layer", layer: {name, keyframes, ...}, index? (0 = top, the default), timeline?}
+- {op: "update_layer", layer, set: {name?, type?, maskCount?, visible?, locked?, frames?}, timeline?}
+- {op: "replace_layer", layer, with: {whole layer}, timeline?}
+- {op: "remove_layer", layer, timeline?}
+- {op: "set_keyframe", layer, frame, keyframe: {tween?, ease?, label?, script?, elements?}, timeline?} creates the keyframe (copying the elements before it, like F6) or changes the given fields
+- {op: "remove_keyframe", layer, frame, timeline?}
+- {op: "set_element", layer, frame, element: {id, ...}, timeline?} adds the element, or changes the given fields of the element with that id (creating the keyframe if needed)
+- {op: "remove_element", layer, frame, id, timeline?}
+- {op: "set_symbol", name, layers?, linkage?, kind?} creates a symbol or changes the given fields
+- {op: "remove_symbol", name} removes it and every element that uses it
+- {op: "set_shape", id, shape: {paths | d | rect | circle | ...}} creates or redraws a shape character that elements use with "char": id`,
+	inputSchema: { ops: z.array(z.object({ op: z.string() }).passthrough()).min(1) }
+}, tool(async ({ ops }) => text(await studio('edit_document', { ops }))));
+
+server.registerTool('render_frames', {
+	title: 'Look at frames',
+	description: 'Pictures of the open document\'s main timeline. Several frames come back as one contact sheet, labeled. mode "playback" (the default) shows what a viewer sees at that frame, with nested symbols animating and frame scripts running; "timeline" jumps straight to each frame.',
+	inputSchema: {
+		frames: z.array(z.number().int().min(0)).max(16).optional().describe('0-based frames; the frame the user is on by default'),
+		mode: z.enum(['playback', 'timeline']).optional(),
+		scale: z.number().min(0.1).max(2).optional().describe('1 = the stage size (default)')
+	},
+	annotations: { readOnlyHint: true }
+}, tool(async (a) => {
+	const r = await studio('render', a, 60000);
+	const notes = r.frames.filter(f => f.mainFrame !== f.frame).map(f => 'frame ' + f.frame + ': the main timeline is on frame ' + f.mainFrame + (f.playing ? '' : ' (a script stopped it)'));
+	const extra = [...notes, ...r.logs.map(l => 'console ' + l), ...r.events.map(e => 'event ' + e.name + ' ' + JSON.stringify(e.data ?? null))];
+	return { content: [{ type: 'text', text: 'Frames ' + r.frames.map(f => f.frame).join(', ') + (extra.length ? '\n' + extra.join('\n') : '') }, { type: 'image', data: r.image, mimeType: 'image/png' }] };
+}));
+
+server.registerTool('run_movie', {
+	title: 'Run the movie',
+	description: 'Plays the open document from the start for some seconds with its scripts, and reports console output, errors and movie.emit events, with a picture of where it ended.',
+	inputSchema: { seconds: z.number().min(0.1).max(60).optional().describe('default 3'), scale: z.number().min(0.1).max(2).optional() },
+	annotations: { readOnlyHint: true }
+}, tool(async (a) => {
+	const r = await studio('run', a, 60000);
+	const f = r.frames[0];
+	const lines = ['Ended on main timeline frame ' + f.mainFrame + (f.playing ? ' (playing)' : ' (stopped)') + ' after ' + f.frame + ' frames.',
+		r.logs.length ? 'Console:\n' + r.logs.join('\n') : 'Console: nothing.',
+		r.events.length ? 'Events:\n' + r.events.map(e => e.name + ' ' + JSON.stringify(e.data ?? null)).join('\n') : 'Events: none.'];
+	return { content: [{ type: 'text', text: lines.join('\n') }, { type: 'image', data: r.image, mimeType: 'image/png' }] };
+}));
+
+server.registerTool('show_frame', {
+	title: 'Show a frame to the user',
+	description: 'Moves the user\'s playhead in Studio to a frame of the main timeline, to point something out.',
+	inputSchema: { frame: z.number().int().min(0) }
+}, tool(async ({ frame }) => text(await studio('show_frame', { frame }))));
+
+server.registerTool('save_document', {
+	title: 'Save to a file',
+	description: 'Saves the open document as a .flanvas.json file (it reopens in Studio with File › Open, or with open_file). Relative paths are in the files folder that studio_status shows. Studio also keeps every document in the browser automatically.',
+	inputSchema: { path: z.string().optional().describe('File name or path; the document title by default') }
+}, tool(async ({ path: p }) => {
+	const r = await studio('save');
+	const f = filePath(p, '.flanvas.json', r.name);
+	fs.mkdirSync(path.dirname(f), { recursive: true });
+	fs.writeFileSync(f, r.text);
+	return text('Saved ' + f);
+}));
+
+server.registerTool('export_html', {
+	title: 'Export HTML',
+	description: 'Exports the open document as one self-contained HTML file that plays offline. kind "web" (default) is a page; "app" fills its view and can be controlled by the host, for iOS and Android apps (FlanvasView from flanvas-ios / flanvas-android) and iframes.',
+	inputSchema: { kind: z.enum(['web', 'app']).optional(), path: z.string().optional() }
+}, tool(async ({ kind = 'web', path: p }) => {
+	const r = await studio('export', { kind }, 60000);
+	const f = filePath(p, '.html', r.name);
+	fs.mkdirSync(path.dirname(f), { recursive: true });
+	fs.writeFileSync(f, r.html);
+	return text('Wrote ' + f + (kind === 'app' ? '\nIn an app: add it to the bundle/assets and show it with FlanvasView; control it with gotoAndPlay, stop, set and on (see github.com/jacksonkr/flanvas-ios and flanvas-android).' : ''));
+}));
+
+server.registerTool('open_file', {
+	title: 'Open a file',
+	description: 'Opens a .flanvas.json (or other document .json) file from disk in Studio as a new document.',
+	inputSchema: { path: z.string() }
+}, tool(async ({ path: p }) => {
+	const f = path.resolve(DIR, p);
+	if (!/\.json$/i.test(f)) throw new Error('open_file reads .json documents');
+	const json = JSON.parse(fs.readFileSync(f, 'utf8'));
+	return text(await studio('open_json', { json, title: path.basename(f).replace(/(\.flanvas)?\.json$/i, '') }));
+}));
+
+const transport = new StdioServerTransport();
+await server.connect(transport);
+const quit = () => { bridge.close(); process.exit(0); };
+process.stdin.on('close', quit);
+process.on('SIGINT', quit);
+process.on('SIGTERM', quit);
