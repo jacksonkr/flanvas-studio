@@ -1083,9 +1083,16 @@ const claude = new ClaudeLink(claudeCommands, current, (state, info) => {
 	dlg.querySelector('.status-line').className = 'status-line claude-' + state;
 	dlg.querySelector('[data-act=connect]').hidden = !['off', 'replaced', 'blocked'].includes(state);
 	dlg.querySelector('[data-act=disconnect]').hidden = ['off', 'replaced', 'blocked'].includes(state);
-	if (state === 'connected') toast('Claude is connected to Studio.', 2500);
-	if (state === 'permission' || state === 'blocked') showClaude();
+	// say so once per tab: reconnecting (a new Claude session, a restarted server) stays quiet
+	if (state === 'connected' && !claudeSeen('connected')) toast('Claude is connected to Studio.', 2500);
+	if ((state === 'permission' || state === 'blocked') && !claudeSeen('dialog')) showClaude();
 });
+function claudeSeen(what) {
+	const key = 'flanvas-studio:claude-' + what;
+	if (sessionStorage.getItem(key)) return true;
+	sessionStorage.setItem(key, '1');
+	return false;
+}
 function showClaude() { if (!$('#claude').open) $('#claude').showModal(); }
 $('#claude [data-act=close]').onclick = () => $('#claude').close();
 $('#claude [data-act=connect]').onclick = () => claude.start();

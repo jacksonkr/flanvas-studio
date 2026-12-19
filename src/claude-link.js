@@ -81,7 +81,8 @@ export class ClaudeLink {
 			access.addEventListener('change', () => { if (this.want && !this.ws) { clearTimeout(this.timer); this.attempt(this.port ? [this.port] : PORTS); } });
 		}
 		if (!this.want || this.ws) return;
-		const asking = access && access.state === 'prompt';
+		// once a connection has worked the browser has allowed it, whatever the permission still says
+		const asking = access && access.state === 'prompt' && !this.connectedOnce;
 		if (access && access.state === 'denied') { this.set('blocked'); return; }
 		if (asking) this.set('permission');
 		else if (this.state !== 'waiting') this.set('connecting');
@@ -106,7 +107,7 @@ export class ClaudeLink {
 					if (m.type !== 'welcome' || m.server !== 'flanvas-mcp') { ws.close(); return; }
 					welcomed = true;
 					clearTimeout(giveUp);
-					this.ws = ws; this.port = port; this.info = m;
+					this.ws = ws; this.port = port; this.info = m; this.connectedOnce = true;
 					sessionStorage.setItem(KEY, String(port));
 					this.send({ type: 'hello', app: 'flanvas-studio', protocol: PROTOCOL, url: location.href, doc: this.current() });
 					this.set('connected');
