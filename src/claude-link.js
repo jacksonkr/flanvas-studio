@@ -16,11 +16,25 @@ export const PORTS = [7428, 7429, 7430, 7431, 7432, 7433, 7434, 7435, 7436, 7437
 const KEY = 'flanvas-studio:claude';
 const PROTOCOL = 1;
 
+/**
+ * Browsers ask the user before a page on the web may connect to the user's own computer
+ * (Chrome's "local network access"). While that question is open the connection just waits,
+ * so it must not be cut short. Pages served from localhost aren't asked.
+ */
+async function localAccess() {
+	if (!navigator.permissions || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return null;
+	for (const name of ['local-network-access', 'loopback-network']) {
+		try { return await navigator.permissions.query({ name }); } catch (e) { /* not this browser */ }
+	}
+	return null;
+}
+
 export class ClaudeLink {
 	/**
 	 * @param commands {name: async (args) => value}
 	 * @param current  () => {id, title} of the open document, or null
 	 * @param onState  (state, info) with state 'off' | 'connecting' | 'connected' | 'waiting' | 'replaced'
+	 *                 | 'permission' (the browser is asking the user) | 'blocked' (the user said no)
 	 */
 	constructor(commands, current, onState) {
 		this.commands = commands;
@@ -60,8 +74,17 @@ export class ClaudeLink {
 
 	set(state) { this.state = state; this.onState(state, this.info); }
 
-	attempt(ports) {
-		if (this.state !== 'waiting') this.set('connecting');
+	async attempt(ports) {
+		const access = await localAccess();
+		if (access && !this.watching) {
+			this.watching = true; // when the user answers, try again straight away
+			access.addEventListener('change', () => { if (this.want && !this.ws) { clearTimeout(this.timer); this.attempt(this.port ? [this.port] : PORTS); } });
+		}
+		if (!this.want || this.ws) return;
+		const asking = access && access.state === 'prompt';
+		if (access && access.state === 'denied') { this.set('blocked'); return; }
+		if (asking) this.set('permission');
+		else if (this.state !== 'waiting') this.set('connecting');
 		let i = 0;
 		const next = () => {
 			if (!this.want || this.ws) return;
@@ -75,7 +98,7 @@ export class ClaudeLink {
 			let ws;
 			try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { next(); return; }
 			let welcomed = false;
-			const giveUp = setTimeout(() => { if (!welcomed) ws.close(); }, 2500);
+			const giveUp = setTimeout(() => { if (!welcomed) ws.close(); }, asking ? 600000 : 2500);
 			ws.onmessage = (e) => {
 				let m;
 				try { m = JSON.parse(e.data); } catch (err) { return; }

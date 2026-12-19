@@ -928,7 +928,9 @@ const CLAUDE_TEXT = {
 	connecting: 'Looking for Claude on this computer…',
 	waiting: 'Waiting for Claude. Start Claude with the Flanvas MCP server (setup below); Studio keeps trying while this page is open.',
 	connected: 'Connected to Claude.',
-	replaced: 'Claude is now working with another Studio tab.'
+	replaced: 'Claude is now working with another Studio tab.',
+	permission: 'Your browser is asking whether this page may connect to apps on your computer (look at the top of the window, by the address bar). Choose Allow so Claude can connect.',
+	blocked: 'Your browser is blocking this page from connecting to apps on your computer. Click the icon at the left of the address bar, allow "Local network access" (or "Apps on device"), then press Connect.'
 };
 const claude = new ClaudeLink(claudeCommands, current, (state, info) => {
 	const dlg = $('#claude'), chip = $('#claude-chip');
@@ -937,9 +939,10 @@ const claude = new ClaudeLink(claudeCommands, current, (state, info) => {
 	chip.title = CLAUDE_TEXT[state];
 	dlg.querySelector('.state').textContent = CLAUDE_TEXT[state] + (state === 'connected' && info && info.dir ? ' Files Claude saves go to ' + info.dir + '.' : '');
 	dlg.querySelector('.status-line').className = 'status-line claude-' + state;
-	dlg.querySelector('[data-act=connect]').hidden = state !== 'off' && state !== 'replaced';
-	dlg.querySelector('[data-act=disconnect]').hidden = state === 'off' || state === 'replaced';
+	dlg.querySelector('[data-act=connect]').hidden = !['off', 'replaced', 'blocked'].includes(state);
+	dlg.querySelector('[data-act=disconnect]').hidden = ['off', 'replaced', 'blocked'].includes(state);
 	if (state === 'connected') toast('Claude is connected to Studio.', 2500);
+	if (state === 'permission' || state === 'blocked') showClaude();
 });
 function showClaude() { if (!$('#claude').open) $('#claude').showModal(); }
 $('#claude [data-act=close]').onclick = () => $('#claude').close();

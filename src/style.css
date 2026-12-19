@@ -151,13 +151,15 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 #claude-chip { border-radius: 12px; font-size: 12px; padding: 3px 10px; }
 #claude-chip.claude-connected { background: #d97757; border-color: #d97757; color: #fff; }
 #claude-chip.claude-waiting, #claude-chip.claude-connecting { opacity: 0.75; }
+#claude-chip.claude-permission, #claude-chip.claude-blocked { background: #f3a712; border-color: #f3a712; color: #222; }
 #claude { width: 600px; }
 #claude h3 { font-size: 13px; margin: 16px 0 6px; }
 #claude pre { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; user-select: all; }
 #claude .status-line { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 #claude .dot { width: 9px; height: 9px; border-radius: 50%; background: #777; flex: none; }
 #claude .claude-connected .dot { background: #3fa34d; }
-#claude .claude-waiting .dot, #claude .claude-connecting .dot { background: #f3a712; }
+#claude .claude-waiting .dot, #claude .claude-connecting .dot, #claude .claude-permission .dot { background: #f3a712; }
+#claude .claude-blocked .dot { background: #d6336c; }
 #btn-ai { background: linear-gradient(90deg, #6a4cff33, #ff4cc833); }
 #share .row { display: flex; gap: 8px; margin: 8px 0 14px; }
 #share .row input { flex: 1; }
