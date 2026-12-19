@@ -97,6 +97,62 @@ var ball = this.getChildByName('ball');"></textarea>
 	<div class="dlg-actions"><button data-act="open" class="primary">Open it</button><button data-act="fix" hidden>Copy a fix-it message</button></div>
 	<p class="muted small">Want changes? Ask the assistant in the same chat and paste its new answer here. The prompt carries the format guide, <a href="llms.txt" target="_blank" rel="noopener">llms.txt</a>.</p>
 </dialog>
+<dialog id="media">
+	<div class="dlg-head"><h2>Export GIF, video or images</h2><button data-act="close" class="mini">✕</button></div>
+	<div class="media-grid">
+		<form class="opts" onsubmit="return false">
+			<label class="prop"><span>Format</span><select name="format">
+				<option value="gif">Animated GIF</option><option value="mp4">Video: MP4 (H.264)</option><option value="webm">Video: WebM (VP9)</option>
+				<option value="png-sequence">PNG sequence (.zip)</option><option value="sprite-sheet">Sprite sheet: PNG + JSON (.zip)</option>
+				<option value="png">Image: PNG</option><option value="jpeg">Image: JPEG</option></select></label>
+			<fieldset><legend>Dimensions</legend>
+				<div class="prop-grid"><label class="prop"><span>Width (px)</span><input type="number" name="width" min="1" max="8192"></label><label class="prop"><span>Height (px)</span><input type="number" name="height" min="1" max="8192"></label></div>
+				<div class="row-opts"><label class="check"><input type="checkbox" name="keepRatio" checked> Keep proportions</label><span class="sizes"><a href="#" data-scale="0.5">50%</a> <a href="#" data-scale="1">100%</a> <a href="#" data-scale="2">200%</a> <a href="#" data-scale="4">400%</a></span></div>
+			</fieldset>
+			<fieldset data-show="animated"><legend>Frames</legend>
+				<div class="prop-grid three"><label class="prop"><span>From</span><input type="number" name="from" min="1"></label><label class="prop"><span>To</span><input type="number" name="to" min="1"></label><label class="prop"><span>Frame rate</span><input type="number" name="fps" min="1" max="120" step="any"></label></div>
+				<label class="prop" data-show="video"><span>Play the movie</span><input type="number" name="loops" min="1" max="100" value="1"></label>
+			</fieldset>
+			<fieldset data-show="still"><legend>Frame</legend><label class="prop"><span>Frame</span><input type="number" name="frame" min="1"></label></fieldset>
+			<fieldset><legend>Background</legend>
+				<div class="prop-grid"><label class="prop"><span>Background</span><select name="background"><option value="movie">Movie's color</option><option value="transparent" data-not="mp4 jpeg">Transparent</option><option value="color">Other color</option></select></label>
+				<label class="prop" data-show="bgcolor"><span>Color</span><input type="color" name="backgroundColor" value="#ffffff"></label></div>
+			</fieldset>
+			<fieldset data-show="gif"><legend>GIF</legend>
+				<div class="prop-grid">
+					<label class="prop"><span>Playback</span><select name="playback"><option value="animated">Animated</option><option value="static">Static (one frame)</option></select></label>
+					<label class="prop"><span>Repeat</span><select name="loopMode"><option value="forever">Loop continuously</option><option value="times">Repeat…</option></select></label>
+					<label class="prop" data-show="loopcount"><span>Times to play</span><input type="number" name="loopCount" min="1" max="65535" value="1"></label>
+					<label class="prop"><span>Palette</span><select name="palette"><option value="adaptive">Adaptive</option><option value="websnap">Web snap adaptive</option><option value="web">Web 216</option><option value="custom">Custom (.act)…</option></select></label>
+					<label class="prop"><span>Max colors</span><input type="number" name="colors" min="2" max="256" value="256"></label>
+					<label class="prop"><span>Dither</span><select name="dither"><option value="diffusion">Diffusion</option><option value="ordered">Ordered</option><option value="none">None</option></select></label>
+				</div>
+				<label class="prop" data-show="act"><span>Color table (.act) <b class="act-name"></b></span><input type="file" name="act" accept=".act"></label>
+				<div class="checks">
+					<label class="check" title="One palette made from every frame, instead of one per frame"><input type="checkbox" name="shared"> One palette for all frames</label>
+					<label class="check"><input type="checkbox" name="optimizeColors" checked> Optimize colors</label>
+					<label class="check"><input type="checkbox" name="ditherSolids" checked> Dither solids</label>
+					<label class="check"><input type="checkbox" name="interlace"> Interlace</label>
+					<label class="check"><input type="checkbox" name="removeGradients"> Remove gradients</label>
+					<label class="check" title="Store only what changes between frames, and merge identical frames (no loss in quality)"><input type="checkbox" name="optimizeFrames" checked> Store only changes</label>
+				</div>
+				<div class="prop-grid" data-show="gifalpha">
+					<label class="prop"><span>Transparency threshold <b class="threshold-value">128</b></span><input type="range" name="threshold" min="1" max="255" value="128"></label>
+					<label class="prop"><span>Edge matte</span><input type="color" name="matte" value="#ffffff"></label>
+				</div>
+			</fieldset>
+			<fieldset data-show="video"><legend>Video</legend><label class="prop"><span>Quality</span><select name="quality"><option value="standard">Standard</option><option value="high" selected>High</option><option value="max">Maximum</option></select></label></fieldset>
+			<fieldset data-show="jpeg"><legend>JPEG</legend><label class="prop"><span>Quality <b class="jpeg-value">92</b></span><input type="range" name="jpegQuality" min="1" max="100" value="92"></label></fieldset>
+			<fieldset data-show="sheet"><legend>Sprite sheet</legend><div class="prop-grid"><label class="prop"><span>Columns (0 = automatic)</span><input type="number" name="columns" min="0" value="0"></label><label class="prop"><span>Padding (px)</span><input type="number" name="padding" min="0" max="64" value="2"></label></div></fieldset>
+		</form>
+		<div class="result">
+			<div class="preview"><p class="muted">Choose a format and press Export. The result shows here before you download it.</p></div>
+			<progress hidden max="1" value="0"></progress>
+			<p class="summary small"></p>
+		</div>
+	</div>
+	<div class="dlg-actions"><button data-act="go" class="primary">Export</button><button data-act="cancel" hidden>Cancel</button><button data-act="download" hidden>Download</button><span class="muted small status"></span></div>
+</dialog>
 <dialog id="claude">
 	<div class="dlg-head"><h2>✳ Work with Claude</h2><button data-act="close" class="mini">✕</button></div>
 	<p>Ask Claude for whole scenes and finished animations. It builds them right here, checks its work frame by frame, and saves and exports files for you. You see every change as it happens, can keep editing alongside it, and Ctrl+Z undoes its changes.</p>

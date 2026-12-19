@@ -108,7 +108,7 @@ How to work:
 2. Studio opens and connects by itself on the first tool that needs it (open_studio does it explicitly).
 3. Make a new animation with new_document. To change the open one, call get_document, then edit_document for targeted changes (it keeps everything else, including the user's own edits) or replace_document to rewrite it. Read the document again before editing if the user may have changed it.
 4. Look at your work: render_frames with a few frames (for example [0, 24, 48]) shows them as one picture. Fix what looks wrong. run_movie plays it with scripts and reports console output and events.
-5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page or (kind "app") a movie for iOS/Android apps and iframes.
+5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page or (kind "app") a movie for iOS/Android apps and iframes, and export_media writes an animated GIF, MP4/WebM video, PNG sequence, sprite sheet or still image.
 Aim for polished results: a considered palette, eased motion, and a layout that uses the whole stage.`
 });
 
@@ -256,6 +256,57 @@ server.registerTool('export_html', {
 	fs.mkdirSync(path.dirname(f), { recursive: true });
 	fs.writeFileSync(f, r.html);
 	return text('Wrote ' + f + (kind === 'app' ? '\nIn an app: add it to the bundle/assets and show it with FlanvasView; control it with gotoAndPlay, stop, set and on (see github.com/jacksonkr/flanvas-ios and flanvas-android).' : ''));
+}));
+
+const EXT = { gif: '.gif', mp4: '.mp4', webm: '.webm', 'png-sequence': '.zip', 'sprite-sheet': '.zip', png: '.png', jpeg: '.jpg' };
+server.registerTool('export_media', {
+	title: 'Export GIF, video or images',
+	description: 'Renders the open document to a file: an animated GIF (with Flash\'s GIF publish options), MP4 (H.264) or WebM (VP9, can be transparent) video, a PNG sequence or sprite sheet (PNG + TexturePacker JSON, with an animation per frame label) in a .zip, or a PNG/JPEG still. Frames are drawn as vectors at the requested size, with frame scripts running. Defaults give the best quality. Frames are counted from 0.',
+	inputSchema: {
+		format: z.enum(['gif', 'mp4', 'webm', 'png-sequence', 'sprite-sheet', 'png', 'jpeg']),
+		path: z.string().optional().describe('File to write, relative to the working folder'),
+		width: z.number().int().positive().optional().describe('Pixels; with only one of width/height the other keeps the proportions'),
+		height: z.number().int().positive().optional(),
+		scale: z.number().positive().optional().describe('Instead of width/height: 2 = twice the movie size'),
+		from: z.number().int().min(0).optional().describe('First frame of the main timeline (default 0)'),
+		to: z.number().int().min(0).optional().describe('Last frame (default: the end)'),
+		frame: z.number().int().min(0).optional().describe('For png/jpeg and a static GIF: which frame'),
+		fps: z.number().positive().optional().describe('Frame rate (default the movie\'s; GIFs at most 50)'),
+		loops: z.number().int().min(1).optional().describe('Video: play the movie this many times'),
+		background: z.string().optional().describe('"movie" (default), "transparent" (gif, webm, png, png-sequence, sprite-sheet) or "#rrggbb"'),
+		gif: z.object({
+			playback: z.enum(['animated', 'static']).optional(),
+			loop: z.number().int().min(0).optional().describe('0 = loop forever (default), n = play n times'),
+			palette: z.enum(['adaptive', 'websnap', 'web']).optional().describe('adaptive (default): best colors for the frames; web: the 216 web-safe colors'),
+			colors: z.number().int().min(2).max(256).optional(),
+			shared: z.boolean().optional().describe('One palette for all frames (default: a palette per frame, which looks best)'),
+			dither: z.enum(['diffusion', 'ordered', 'none']).optional(),
+			ditherSolids: z.boolean().optional(),
+			interlace: z.boolean().optional(),
+			optimizeColors: z.boolean().optional(),
+			optimizeFrames: z.boolean().optional().describe('Store only what changes between frames (lossless; default true)'),
+			removeGradients: z.boolean().optional(),
+			threshold: z.number().int().min(1).max(255).optional().describe('Transparent GIFs: alpha below this is transparent'),
+			matte: z.string().optional().describe('Transparent GIFs: "#rrggbb" that soft edges are blended onto')
+		}).optional(),
+		quality: z.enum(['standard', 'high', 'max']).optional().describe('Video bitrate'),
+		jpegQuality: z.number().min(0.01).max(1).optional(),
+		columns: z.number().int().min(0).optional().describe('Sprite sheet columns (0 = automatic)'),
+		padding: z.number().int().min(0).optional().describe('Sprite sheet pixels between frames')
+	}
+}, tool(async ({ format, path: p, gif, ...rest }) => {
+	const options = Object.assign({}, rest, gif || {});
+	const r = await studio('export_media', { format, options }, 600000);
+	const f = filePath(p, EXT[format], r.name);
+	fs.mkdirSync(path.dirname(f), { recursive: true });
+	const bytes = Buffer.from(r.base64, 'base64');
+	fs.writeFileSync(f, bytes);
+	const i = r.info;
+	const lines = ['Wrote ' + f + ' (' + (bytes.length / 1024).toFixed(1) + ' KB)', i.width + 'x' + i.height + (i.frames > 1 ? ', ' + i.frames + ' frames, ' + i.seconds + ' s at ' + i.fps + ' fps' : '')];
+	if (i.animations) lines.push('Sprite sheet ' + i.sheet.w + 'x' + i.sheet.h + ', animations: ' + i.animations.join(', '));
+	const content = [{ type: 'text', text: lines.join('\n') }];
+	if ((format === 'png' || format === 'jpeg') && bytes.length < 1.5e6) content.push({ type: 'image', data: r.base64, mimeType: r.mime });
+	return { content };
 }));
 
 server.registerTool('open_file', {

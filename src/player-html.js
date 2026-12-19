@@ -144,11 +144,14 @@ flanvas.swf.play(FlanvasSWF.revive(${json}), document.getElementById('stage'), {
  * pictures: {flanvasStudio: 'capture', id, frames: [0-based], mode: 'playback' | 'timeline', scale}
  * replies with one PNG (a contact sheet when there are several frames), and
  * {flanvasStudio: 'run', id, frames: n} plays n frames and replies with a picture of the last one.
+ * For exports, {flanvasStudio: 'stream', id, width, height, transparent} draws the movie at that
+ * size from then on, and each {flanvasStudio: 'stream-frame', id, frame} (frames counted from the
+ * start, only forward) replies with that frame's RGBA pixels.
  */
 const CAPTURE = `<script>
 flanvas.stage._running = true; // stops the stage's own clock: frames advance only when asked
 function studioCapture(handle) {
-	var root = handle.root, canvas = document.getElementById('stage'), ticks = 0;
+	var root = handle.root, canvas = document.getElementById('stage'), ticks = 0, stream = null, streamCtx = null;
 	var W = parseFloat(canvas.style.width) || canvas.width, H = parseFloat(canvas.style.height) || canvas.height;
 	function state(f) { return { frame: f, mainFrame: root.currentFrame - 1, playing: !!root.isPlaying }; }
 	function sheet(shots, scale) {
@@ -174,9 +177,33 @@ function studioCapture(handle) {
 	}
 	addEventListener('message', function (e) {
 		var d = e.data;
-		if (!d || e.source !== parent || (d.flanvasStudio !== 'capture' && d.flanvasStudio !== 'run')) return;
-		function reply(o) { o.flanvasStudio = 'reply'; o.id = d.id; parent.postMessage(o, '*'); }
+		if (!d || e.source !== parent || ['capture', 'run', 'stream', 'stream-frame'].indexOf(d.flanvasStudio) < 0) return;
+		function reply(o, transfer) { o.flanvasStudio = 'reply'; o.id = d.id; parent.postMessage(o, '*', transfer || []); }
 		try {
+			if (d.flanvasStudio === 'stream') {
+				// draw the vectors at the export size (not a scaled-up picture)
+				var dpr = window.devicePixelRatio || 1;
+				flanvas.stage.setDisplaySize(d.width / dpr, d.height / dpr);
+				if (d.transparent) flanvas.stage.color = null;
+				else if (d.color !== undefined && d.color !== null) flanvas.stage.color = d.color;
+				stream = document.createElement('canvas');
+				stream.width = d.width; stream.height = d.height;
+				streamCtx = stream.getContext('2d', { willReadFrequently: true });
+				streamCtx.imageSmoothingQuality = 'high';
+				flanvas.stage.render();
+				reply({ ok: true, totalFrames: root.totalFrames, fps: flanvas.stage.frameRate });
+				return;
+			}
+			if (d.flanvasStudio === 'stream-frame') {
+				if (d.frame < ticks) throw new Error('frames must be asked for in order');
+				while (ticks < d.frame) { flanvas.stage._tick(); ++ticks; }
+				flanvas.stage.render();
+				streamCtx.clearRect(0, 0, stream.width, stream.height);
+				streamCtx.drawImage(canvas, 0, 0, stream.width, stream.height);
+				var px = streamCtx.getImageData(0, 0, stream.width, stream.height);
+				reply({ ok: true, width: px.width, height: px.height, data: px.data.buffer, mainFrame: root.currentFrame - 1, playing: !!root.isPlaying }, [px.data.buffer]);
+				return;
+			}
 			var scale = Math.max(0.1, Math.min(2, +d.scale || 1));
 			var shots = [];
 			if (d.flanvasStudio === 'run') {

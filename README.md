@@ -36,6 +36,17 @@ claude mcp add flanvas -- npx -y flanvas-mcp
 
 For Claude Desktop, see [mcp/README.md](mcp/README.md). Then ask Claude for an animation; it opens Studio and connects (or use File › Work with Claude › Connect). The server runs on your computer and Studio connects to it on `127.0.0.1`, so nothing goes through anyone else's server.
 
+## GIF, video and image export
+
+**File › Export GIF, video or images** draws the movie frame by frame, as vectors at the size you choose (so 2x and 4x exports stay sharp), with frame scripts running:
+
+- **Animated GIF**, with Flash's GIF publish settings: size, frame range and rate, loop forever or N times, static or animated, palette (Adaptive, Web snap adaptive, Web 216, or a custom `.act` color table), max colors, dither (Diffusion, Ordered or None), dither solids, interlace, optimize colors, remove gradients, and transparency with an alpha threshold and edge matte. For the best quality it builds a palette per frame (Wu's quantizer with k-means refinement), dithers in serpentine Floyd-Steinberg, stores only what changed between frames, and keeps timing exact despite GIF's 1/100 s delays.
+- **Video:** MP4 (H.264) and WebM (VP9), encoded in the browser with WebCodecs. WebM can be transparent (recorded in real time where WebCodecs can't encode alpha).
+- **PNG sequence** in a .zip, and **sprite sheets** (PNG + TexturePacker JSON Hash for Phaser, PixiJS, Cocos and others; each frame label becomes an animation).
+- **PNG or JPEG** of one frame.
+
+Animations with no stage content (code-only pages) export as HTML only.
+
 ## Using animations in web pages and apps
 
 **File > Export for apps** writes one self-contained HTML file that fills its view, plays offline, and exposes a control API (Flanvas `src/control.js`):
@@ -54,7 +65,7 @@ In a page, `iframe.contentWindow.flanvasMovie` is the controller (and cross-orig
 - **Symbols:** convert a selection to a movie clip symbol (F8), double-click to edit its own timeline, a library panel to drag symbols, images and imported assets onto the stage, and linkage names for code.
 - **Scripts:** each keyframe has a JavaScript frame script (F9) that runs when the playhead enters the frame, with `this` as the timeline and `flanvas`, `stage` and `root` in scope. **Preview** (Ctrl+Enter) runs the movie with its scripts in a sandboxed frame and shows its console.
 - **Collaboration:** **Share** gives you a link. Everyone who opens it edits the same document live, with each other's pointers on the stage. Undo only undoes your own changes.
-- **Files:** documents save in your browser automatically (IndexedDB). You can save a copy as `.flanvas.json`, export a single-file HTML page that plays the movie anywhere, export for apps (see above), or export the compiled movie (the `flanvas-swf` JSON format the Flanvas player reads).
+- **Files:** documents save in your browser automatically (IndexedDB). You can save a copy as `.flanvas.json`, export a single-file HTML page that plays the movie anywhere, export for apps (see above), export GIF, MP4/WebM video, PNG sequences, sprite sheets and stills (see above), or export the compiled movie (the `flanvas-swf` JSON format the Flanvas player reads).
 
 ### Opening Flash files and the Flanvas demos
 

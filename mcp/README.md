@@ -36,6 +36,7 @@ Then ask, for example: *"Open Flanvas Studio and make a 5-second logo intro for 
 | `run_movie` | Play it with its scripts; get console output, errors and events |
 | `show_frame` | Move your playhead to point something out |
 | `save_document`, `export_html`, `open_file` | `.flanvas.json` files, and HTML for web pages and apps |
+| `export_media` | Animated GIF (with Flash's GIF options), MP4/WebM video, PNG sequence, sprite sheet, PNG/JPEG still |
 
 ## How it works
 

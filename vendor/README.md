@@ -1,6 +1,6 @@
 # vendor/
 
-`collab-libs.js` is a prebuilt ES module bundle, so the editor needs no build step. It bundles:
+`collab-libs.js` and `media-libs.js` are prebuilt ES module bundles, so the editor needs no build step. `collab-libs.js` bundles:
 
 | Package | Version | License |
 | --- | --- | --- |
@@ -10,6 +10,13 @@
 | [trystero](https://github.com/dmotz/trystero) (Nostr strategy) | 0.27.0 | MIT, Copyright (c) 2021 Dan Motzenbecker |
 | @trystero-p2p/torrent, @trystero-p2p/core | 0.27.0 | MIT, Copyright (c) 2021 Dan Motzenbecker |
 | [@noble/secp256k1](https://github.com/paulmillr/noble-secp256k1) (Nostr signing) | 3.3.0 | MIT, Copyright (c) 2019 Paul Miller |
+
+`media-libs.js` (loaded only when exporting video) bundles:
+
+| Package | Version | License |
+| --- | --- | --- |
+| [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) | 5.2.2 | MIT, Copyright (c) 2023 Vanilagy |
+| [webm-muxer](https://github.com/Vanilagy/webm-muxer) | 5.1.4 | MIT, Copyright (c) 2023 Vanilagy |
 
 Each is distributed under the MIT License; see the projects' repositories for the full text.
 

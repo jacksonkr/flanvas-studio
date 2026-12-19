@@ -14,6 +14,8 @@ import { TUTORIALS } from './tutorials.js';
 import { normalize } from './normalize.js';
 import { toAuthor, applyOps, restoreKept } from './author.js';
 import { ClaudeLink } from './claude-link.js';
+import { exportMedia, STILL } from './media/export.js';
+import { readAct } from './media/gif.js';
 import { escapeHtml } from './editor/timeline-view.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -309,6 +311,7 @@ const MENUS = {
 		['Save a copy to file  (Ctrl+S)', () => saveFile()],
 		['Export HTML page', () => exportHtml()],
 		['Export for apps (iOS, Android, iframe)', () => exportHtml(true)],
+		['Export GIF, video or images…', () => showMedia()],
 		['Export movie JSON (flanvas-swf)', () => exportMovie()],
 		null,
 		['Import image to stage…', () => pickFile('image/*', (f) => actions.addImage(f))]
@@ -471,6 +474,119 @@ async function exportHtml(embed = false) {
 	download(out.name, out.html, 'text/html');
 	if (embed) toast('Add this file to your app and show it with FlanvasView (flanvas-ios / flanvas-android). It fills the view and works offline.', 6000);
 }
+/* --- export GIF, video, PNG sequence, sprite sheet, images (media/export.js) --- */
+
+const MEDIA_KEY = 'flanvas-studio:media';
+const mform = $('#media form');
+let mediaResult = null, mediaAbort = null, mediaAct = null, mediaUrl = null;
+const hex6 = (c) => '#' + (Array.isArray(c) ? c : [255, 255, 255]).slice(0, 3).map(v => ('0' + (v | 0).toString(16)).slice(-2)).join('');
+function mediaVisibility() {
+	const f = mform.elements, fmt = f.format.value;
+	const animated = !STILL.has(fmt) && !(fmt === 'gif' && f.playback.value === 'static');
+	for (const o of f.background.options) o.disabled = !!o.dataset.not && o.dataset.not.split(' ').includes(fmt);
+	if (f.background.selectedOptions[0].disabled) f.background.value = 'movie';
+	const show = {
+		animated, still: !animated, gif: fmt === 'gif', video: fmt === 'mp4' || fmt === 'webm', jpeg: fmt === 'jpeg', sheet: fmt === 'sprite-sheet',
+		bgcolor: f.background.value === 'color', loopcount: f.loopMode.value === 'times', act: f.palette.value === 'custom',
+		gifalpha: fmt === 'gif' && f.background.value === 'transparent'
+	};
+	for (const el of $('#media').querySelectorAll('[data-show]')) el.hidden = !show[el.dataset.show];
+	$('#media .threshold-value').textContent = f.threshold.value;
+	$('#media .jpeg-value').textContent = f.jpegQuality.value;
+}
+function showMedia() {
+	if (!store.isReady()) return;
+	stopPlaying();
+	const f = mform.elements, doc = M.toPlain(store.ydoc);
+	let saved = {};
+	try { saved = JSON.parse(localStorage.getItem(MEDIA_KEY)) || {}; } catch (e) { /* none */ }
+	for (const [k, v] of Object.entries(saved)) { const el = f[k]; if (!el || !el.name || el.type === 'file') continue; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
+	const len = Math.max(1, ...doc.timelines.main.layers.map(l => l.frames || 1));
+	f.width.value = doc.meta.width; f.height.value = doc.meta.height;
+	f.from.value = 1; f.to.value = len; f.fps.value = doc.meta.fps;
+	f.frame.value = store.state.timeline === 'main' ? store.state.frame + 1 : 1;
+	f.matte.value = hex6(doc.meta.background);
+	if (!saved.backgroundColor) f.backgroundColor.value = hex6(doc.meta.background);
+	mediaVisibility();
+	if (!$('#media').open) $('#media').showModal();
+}
+function mediaOptions() {
+	const f = mform.elements, num = (el) => el.value === '' ? null : +el.value;
+	return {
+		format: f.format.value, width: num(f.width), height: num(f.height),
+		from: Math.max(0, (num(f.from) || 1) - 1), to: num(f.to) === null ? null : num(f.to) - 1, fps: num(f.fps), loops: num(f.loops) || 1,
+		frame: Math.max(0, (num(f.frame) || 1) - 1),
+		background: f.background.value === 'color' ? f.backgroundColor.value : f.background.value,
+		playback: f.playback.value, loop: f.loopMode.value === 'forever' ? 0 : Math.max(1, num(f.loopCount) || 1),
+		palette: f.palette.value, colors: num(f.colors) || 256, shared: f.shared.checked, customPalette: mediaAct,
+		dither: f.dither.value, ditherSolids: f.ditherSolids.checked, threshold: num(f.threshold), matte: f.matte.value,
+		interlace: f.interlace.checked, optimizeColors: f.optimizeColors.checked, optimizeFrames: f.optimizeFrames.checked, removeGradients: f.removeGradients.checked,
+		quality: f.quality.value, jpegQuality: (num(f.jpegQuality) || 92) / 100, columns: num(f.columns) || 0, padding: num(f.padding) ?? 2
+	};
+}
+mform.addEventListener('input', (e) => {
+	const f = mform.elements, W = store.meta.get('width'), H = store.meta.get('height');
+	if (f.keepRatio.checked && e.target === f.width && f.width.value) f.height.value = Math.round(f.width.value * H / W);
+	if (f.keepRatio.checked && e.target === f.height && f.height.value) f.width.value = Math.round(f.height.value * W / H);
+	mediaVisibility();
+});
+mform.addEventListener('change', mediaVisibility);
+for (const a of $('#media').querySelectorAll('[data-scale]')) a.onclick = (e) => {
+	e.preventDefault();
+	mform.elements.width.value = Math.round(store.meta.get('width') * a.dataset.scale);
+	mform.elements.height.value = Math.round(store.meta.get('height') * a.dataset.scale);
+};
+mform.elements.act.onchange = async () => {
+	const file = mform.elements.act.files[0];
+	mediaAct = null;
+	$('#media .act-name').textContent = '';
+	if (!file) return;
+	try { mediaAct = readAct(new Uint8Array(await file.arrayBuffer())); $('#media .act-name').textContent = file.name + ' · ' + mediaAct.length + ' colors'; }
+	catch (e) { $('#media .status').textContent = e.message; }
+};
+const sizeText = (n) => n < 1024 ? n + ' bytes' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+$('#media [data-act=go]').onclick = async () => {
+	const dlg = $('#media'), o = mediaOptions();
+	if (o.format === 'gif' && o.palette === 'custom' && !mediaAct) { dlg.querySelector('.status').textContent = 'Choose a .act color table first.'; return; }
+	const keep = {};
+	for (const el of mform.elements) if (el.name && !['width', 'height', 'from', 'to', 'frame', 'fps', 'act', 'matte'].includes(el.name)) keep[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+	localStorage.setItem(MEDIA_KEY, JSON.stringify(keep));
+	const prog = dlg.querySelector('progress'), status = dlg.querySelector('.status');
+	prog.hidden = false; prog.value = 0;
+	mediaResult = null;
+	dlg.querySelector('.summary').textContent = '';
+	dlg.querySelector('.preview').innerHTML = '';
+	dlg.querySelector('[data-act=go]').disabled = true;
+	dlg.querySelector('[data-act=cancel]').hidden = false;
+	dlg.querySelector('[data-act=download]').hidden = true;
+	mediaAbort = new AbortController();
+	const started = performance.now();
+	try {
+		const r = await exportMedia(M.toPlain(store.ydoc), o, { runtime: FLANVAS.href, signal: mediaAbort.signal, onProgress: (p, what) => { prog.value = p; status.textContent = what + '… ' + Math.round(p * 100) + '%'; } });
+		mediaResult = r;
+		if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+		mediaUrl = URL.createObjectURL(new Blob([r.bytes], { type: r.mime }));
+		const box = dlg.querySelector('.preview');
+		if (r.mime.startsWith('image/')) box.innerHTML = `<img alt="Exported image" src="${mediaUrl}">`;
+		else if (r.mime.startsWith('video/')) box.innerHTML = `<video src="${mediaUrl}" controls autoplay loop muted playsinline></video>`;
+		else box.innerHTML = '<ul>' + (r.info.sheet ? `<li>${escapeHtml(r.name.replace(/\.zip$/, ''))}.png: a ${r.info.sheet.w}×${r.info.sheet.h} sheet</li><li>${escapeHtml(r.name.replace(/\.zip$/, ''))}.json: TexturePacker JSON Hash, with animations: ${escapeHtml(r.info.animations.join(', '))}</li>` : `<li>${r.info.frames} PNG files, ${r.info.width}×${r.info.height}</li>`) + '</ul>';
+		const i = r.info;
+		dlg.querySelector('.summary').textContent = [i.width + '×' + i.height, i.frames > 1 ? i.frames + ' frames' : '', i.seconds ? i.seconds + ' s at ' + i.fps + ' fps' : '', sizeText(r.bytes.length)].filter(Boolean).join(' · ');
+		status.textContent = 'Done in ' + ((performance.now() - started) / 1000).toFixed(1) + ' s.';
+		dlg.querySelector('[data-act=download]').hidden = false;
+	} catch (e) {
+		status.textContent = e.name === 'AbortError' ? 'Cancelled.' : e.message;
+		if (e.name !== 'AbortError') console.error(e);
+	} finally {
+		prog.hidden = true;
+		dlg.querySelector('[data-act=go]').disabled = false;
+		dlg.querySelector('[data-act=cancel]').hidden = true;
+	}
+};
+$('#media [data-act=cancel]').onclick = () => { if (mediaAbort) mediaAbort.abort(); };
+$('#media [data-act=download]').onclick = () => { if (mediaResult) download(mediaResult.name, mediaResult.bytes, mediaResult.mime); };
+$('#media [data-act=close]').onclick = () => { if (mediaAbort) mediaAbort.abort(); $('#media').close(); };
+
 function exportMovie() {
 	const { movie } = compile(M.toPlain(store.ydoc), { includeHidden: true });
 	download(slug() + '.flanvas-swf.json', JSON.stringify(movie), 'application/json');
@@ -920,6 +1036,13 @@ const claudeCommands = {
 		return { name: slug() + '.flanvas.json', text: JSON.stringify({ format: M.FORMAT, formatVersion: M.FORMAT_VERSION, document: M.toPlain(store.ydoc) }, null, 1) };
 	},
 	export: ({ kind = 'web' }) => { needDoc(); return buildExport(kind === 'app'); },
+	export_media: async ({ format = 'gif', options = {} }) => {
+		needDoc();
+		toast('Claude is exporting ' + format.toUpperCase() + '…', 2500);
+		const r = await exportMedia(M.toPlain(store.ydoc), Object.assign({}, options, { format }), { runtime: FLANVAS.href });
+		toast('Claude exported ' + r.name + ' (' + sizeText(r.bytes.length) + ').', 3000);
+		return { name: r.name, mime: r.mime, info: r.info, base64: toB64(r.bytes) };
+	},
 	open_json: async ({ json, title }) => { await openWritten(json, title); return { document: current() }; }
 };
 
