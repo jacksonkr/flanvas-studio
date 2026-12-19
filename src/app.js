@@ -15,6 +15,7 @@ import { normalize } from './normalize.js';
 import { toAuthor, applyOps, restoreKept } from './author.js';
 import { ClaudeLink } from './claude-link.js';
 import { exportMedia, STILL } from './media/export.js';
+import { Panels } from './editor/layout.js';
 import { readAct } from './media/gif.js';
 import { escapeHtml } from './editor/timeline-view.js';
 
@@ -335,6 +336,15 @@ const MENUS = {
 		['Clear keyframe  (Shift+F6)', () => actions.clearKeyframe()],
 		['Create motion tween', () => actions.tween('motion')], ['Create shape tween', () => actions.tween('shape')], ['Remove tween', () => actions.tween('none')]
 	],
+	Window: () => [
+		['Timeline', () => panels.toggle('timeline'), !panels.isHidden('timeline')],
+		['Properties', () => openPanel('properties'), !panels.isHidden('side') && isPanel('properties')],
+		['Library', () => openPanel('library'), !panels.isHidden('side') && isPanel('library')],
+		['Actions', () => openPanel('script'), !panels.isHidden('side') && isPanel('script')],
+		null,
+		['Hide panels  (F4)', () => panels.toggleAll(), panels.isHidden('timeline') && panels.isHidden('side')],
+		['Reset panel layout', () => panels.reset()]
+	],
 	Help: () => [
 		['Keyboard shortcuts', () => showHelp()],
 		['About Flanvas Studio', () => showHelp(true)],
@@ -380,6 +390,14 @@ function showPanel(name) {
 	for (const p of document.querySelectorAll('.panel')) p.classList.toggle('hidden', p.id !== name);
 }
 for (const t of document.querySelectorAll('[data-panel]')) t.onclick = () => showPanel(t.dataset.panel);
+const panels = new Panels();
+const isPanel = (name) => !$('#' + name).classList.contains('hidden');
+function openPanel(name) {
+	// like Flash's Window menu: choosing the panel that is showing hides the panels
+	if (!panels.isHidden('side') && isPanel(name)) { panels.toggle('side'); return; }
+	panels.show('side');
+	showPanel(name);
+}
 
 /* ------------------------------------------------------------------------------------------ */
 /* playing in the editor                                                                      */
@@ -873,6 +891,7 @@ addEventListener('keydown', (e) => {
 	const k = e.key, mod = e.ctrlKey || e.metaKey;
 	const handled = () => { e.preventDefault(); e.stopPropagation(); };
 	if (k === ' ' && !mod) { stage.spaceDown = true; stage.overlay.style.cursor = 'grab'; handled(); return; }
+	if (k === 'F4' && !mod) { panels.toggleAll(); handled(); return; }
 	if (!store.isReady()) return;
 	if (mod) {
 		const l = k.toLowerCase();
