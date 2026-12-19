@@ -85,16 +85,16 @@ var ball = this.getChildByName('ball');"></textarea>
 
 <dialog id="ai">
 	<div class="dlg-head"><h2>✦ Create with AI</h2><button data-act="close" class="mini">✕</button></div>
-	<p class="muted small">Works with any AI assistant (ChatGPT, Claude, Gemini, …), nothing to sign up for here: copy a prompt into the assistant, then paste its answer back.</p>
-	<h3>1. Describe the animation</h3>
-	<textarea class="ask" rows="4" placeholder="A rocket that lifts off from a launch pad, with smoke puffs and a starry sky, 4 seconds, loops"></textarea>
+	<p class="muted small">Works with any AI assistant, with nothing to sign up for here.</p>
+	<h3>1. Copy this prompt into your AI assistant</h3>
+	<div class="dlg-actions"><button data-act="copy" class="primary">Copy the prompt</button><span class="muted small status"></span></div>
+	<p class="muted small">Then paste it into <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a>, <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a>, <a href="https://gemini.google.com/" target="_blank" rel="noopener">Gemini</a> or any other assistant. It will ask you to describe the animation, then answer with code.</p>
 	<label class="check"><input type="checkbox" class="include"> Change the open document instead of starting a new one <span class="muted size"></span></label>
-	<div class="dlg-actions"><button data-act="copy" class="primary">Copy prompt</button><span class="muted small status"></span></div>
-	<h3>2. Paste the assistant's answer</h3>
-	<textarea class="answer" rows="6" spellcheck="false" placeholder='{ "title": "Rocket", "layers": [ … ] }'></textarea>
+	<h3>2. Paste the code it gives you here</h3>
+	<textarea class="answer" rows="6" spellcheck="false" placeholder="Paste the assistant's whole answer here. It opens as soon as you paste."></textarea>
 	<div class="problems" hidden></div>
 	<div class="dlg-actions"><button data-act="open" class="primary">Open it</button><button data-act="fix" hidden>Copy a fix-it message</button></div>
-	<p class="muted small">The assistant follows the format guide at <a href="llms.txt" target="_blank" rel="noopener">llms.txt</a>; assistants that can browse can read it there directly.</p>
+	<p class="muted small">Want changes? Ask the assistant in the same chat and paste its new answer here. The prompt carries the format guide, <a href="llms.txt" target="_blank" rel="noopener">llms.txt</a>.</p>
 </dialog>
 <dialog id="share">
 	<div class="dlg-head"><h2>Edit together</h2><button data-act="close" class="mini">✕</button></div>

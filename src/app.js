@@ -524,7 +524,7 @@ function showAi() {
 	dlg.querySelector('.status').textContent = '';
 	hideWelcome();
 	if (!dlg.open) dlg.showModal();
-	dlg.querySelector('.ask').focus();
+	dlg.querySelector('[data-act=copy]').focus();
 }
 function aiProblems(text, kind) {
 	const box = $('#ai .problems');
@@ -543,15 +543,17 @@ async function copyText(text) {
 $('#ai [data-act=close]').onclick = () => $('#ai').close();
 $('#ai [data-act=copy]').onclick = async () => {
 	const dlg = $('#ai');
-	const ask = dlg.querySelector('.ask').value.trim();
-	if (!ask) { dlg.querySelector('.ask').focus(); dlg.querySelector('.status').textContent = 'Describe what you want first.'; return; }
 	const change = dlg.querySelector('.include').checked && store.isReady();
-	const prompt = `You are making an animation for Flanvas Studio, a Flash-style animation editor for the web and mobile apps. Reply with one complete JSON document in the format described in the guide below, inside a single \`\`\`json code block. Make it look polished: a considered color palette, smooth eased motion, and a layout that uses the whole stage.
+	const prompt = `You are helping me make an animation for Flanvas Studio, a Flash-style animation editor for the web and mobile apps. Documents are JSON in the format described in the guide at the end of this message.
 
-What I want:
-${ask}
+How this conversation works:
+1. Don't write any document yet. ${change ? 'Reply only by asking me what I would like to change in the animation below' : 'Reply only by asking me to describe the animation I want (what is in it, how it moves, how long it is, whether it loops), and suggest two or three short ideas in case I want one'}.
+2. When I answer, reply with one complete JSON document in a single \`\`\`json code block, then one sentence telling me to paste the whole answer into Flanvas Studio's "Create with AI" box.
+3. If I ask for changes or paste problems that Studio reported, reply with the whole updated document the same way, keeping everything I didn't ask to change, including ids and names.
+
+Make it look polished: a considered color palette, smooth eased motion, and a layout that uses the whole stage.
 ${change ? `
-Change this document. Keep everything I didn't ask to change, including ids and names, and reply with the whole document:
+The animation I have open:
 \`\`\`json
 ${aiDocJson()}
 \`\`\`
@@ -560,7 +562,7 @@ Format guide (llms.txt):
 
 ${await guideText()}`;
 	const ok = await copyText(prompt);
-	dlg.querySelector('.status').textContent = ok ? 'Copied. Paste it into your assistant, then paste its answer below.' : 'Could not copy: your browser blocked the clipboard.';
+	dlg.querySelector('.status').textContent = ok ? 'Copied! Paste it into your assistant.' : 'Could not copy: your browser blocked the clipboard.';
 };
 $('#ai [data-act=open]').onclick = async () => {
 	const dlg = $('#ai');
@@ -574,8 +576,11 @@ $('#ai [data-act=open]').onclick = async () => {
 	if (dlg.querySelector('.include').checked && store.isReady()) store.transact((Y) => M.loadPlain(Y, store.ydoc, doc));
 	else await newDoc(doc);
 	aiProblems(notes.length ? 'Opened, with notes:\n- ' + notes.join('\n- ') : '', 'notes');
-	if (!notes.length) { dlg.close(); toast('Opened “' + (doc.meta.title || 'Untitled') + '”. Press Enter to play it, Ctrl+Enter to preview with scripts.'); }
+	if (!notes.length) { dlg.close(); dlg.querySelector('.answer').value = ''; toast('Opened “' + (doc.meta.title || 'Untitled') + '”. Press Enter to play it, Ctrl+Enter to preview with scripts.'); }
 };
+$('#ai .answer').addEventListener('paste', () => setTimeout(() => {
+	if ($('#ai .answer').value.includes('{')) $('#ai [data-act=open]').click();
+}));
 $('#ai [data-act=fix]').onclick = async () => {
 	const ok = await copyText('Flanvas Studio could not open that document:\n\n' + $('#ai .problems').textContent + '\n\nFix these and reply with the whole corrected JSON document.');
 	$('#ai .status').textContent = ok ? 'Copied the fix-it message: paste it into your assistant.' : '';

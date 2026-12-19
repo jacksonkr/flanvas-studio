@@ -13,8 +13,8 @@ It's free to run and free to use: no accounts, no build step, and no server of i
 
 ## Making an animation with AI
 
-1. In Studio, click **✦ Create with AI**, describe what you want, and press **Copy prompt**. The prompt carries the format guide, so any assistant can answer with a document. To have it change what you're working on, tick *Change the open document*.
-2. Paste the assistant's answer back and press **Open it**. If something's wrong, Studio lists the problems and **Copy a fix-it message** gives you a reply for the assistant.
+1. In Studio, click **✦ Create with AI** and press **Copy the prompt**. Paste it into any assistant: it asks you to describe the animation, then answers with code. (The prompt carries the format guide. To have it change what you're working on, tick *Change the open document* first.)
+2. Paste the assistant's whole answer into the box; it opens straight away. If something's wrong, Studio lists the problems and **Copy a fix-it message** gives you a reply for the assistant. For changes, keep chatting and paste the new answer.
 3. Refine it by hand, then export it.
 
 Assistants and agents that work with files can skip the editor: write a `.flanvas.json` document following [llms.txt](llms.txt) and check and export it with
