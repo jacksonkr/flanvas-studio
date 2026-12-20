@@ -1096,7 +1096,8 @@ const CLAUDE_TEXT = {
 	connected: 'Connected to Claude.',
 	replaced: 'Claude is now working with another Studio tab.',
 	permission: 'Your browser is asking whether this page may connect to apps on your computer (look at the top of the window, by the address bar). Choose Allow so Claude can connect.',
-	blocked: 'Your browser is blocking this page from connecting to apps on your computer. Click the icon at the left of the address bar, allow "Local network access" (or "Apps on device"), then press Connect.'
+	blocked: 'Your browser is blocking this page from connecting to apps on your computer. Click the icon at the left of the address bar, allow "Local network access" (or "Apps on device"), then press Connect.',
+	unsupported: 'This browser doesn\'t let web pages connect to apps on your computer (Firefox and Safari don\'t), so Claude can\'t reach Studio here. Open this page in Chrome, Edge or Brave; your link is ' + location.href + '.'
 };
 const claude = new ClaudeLink(claudeCommands, current, (state, info) => {
 	const dlg = $('#claude'), chip = $('#claude-chip');
@@ -1105,11 +1106,11 @@ const claude = new ClaudeLink(claudeCommands, current, (state, info) => {
 	chip.title = CLAUDE_TEXT[state];
 	dlg.querySelector('.state').textContent = CLAUDE_TEXT[state] + (state === 'connected' && info && info.dir ? ' Files Claude saves go to ' + info.dir + '.' : '');
 	dlg.querySelector('.status-line').className = 'status-line claude-' + state;
-	dlg.querySelector('[data-act=connect]').hidden = !['off', 'replaced', 'blocked'].includes(state);
-	dlg.querySelector('[data-act=disconnect]').hidden = ['off', 'replaced', 'blocked'].includes(state);
+	dlg.querySelector('[data-act=connect]').hidden = !['off', 'replaced', 'blocked', 'unsupported'].includes(state);
+	dlg.querySelector('[data-act=disconnect]').hidden = ['off', 'replaced', 'blocked', 'unsupported'].includes(state);
 	// say so once per tab: reconnecting (a new Claude session, a restarted server) stays quiet
 	if (state === 'connected' && !claudeSeen('connected')) toast('Claude is connected to Studio.', 2500);
-	if ((state === 'permission' || state === 'blocked') && !claudeSeen('dialog')) showClaude();
+	if ((state === 'permission' || state === 'blocked' || state === 'unsupported') && !claudeSeen('dialog')) showClaude();
 });
 function claudeSeen(what) {
 	const key = 'flanvas-studio:claude-' + what;

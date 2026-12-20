@@ -21,6 +21,15 @@ const PROTOCOL = 1;
  * (Chrome's "local network access"). While that question is open the connection just waits,
  * so it must not be cut short. Pages served from localhost aren't asked.
  */
+/**
+ * Chromium browsers (Chrome, Edge, Brave, Opera) let an https page connect to ws://127.0.0.1;
+ * Firefox and Safari treat that as mixed content and refuse, usually without saying so.
+ */
+const LOCAL_PAGE = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const CHROMIUM = typeof navigator !== 'undefined' && !!(navigator.userAgentData && navigator.userAgentData.brands
+	&& navigator.userAgentData.brands.some(b => /Chromium/.test(b.brand)));
+export const canReachLocal = () => LOCAL_PAGE || CHROMIUM || (typeof location !== 'undefined' && location.protocol === 'http:');
+
 async function localAccess() {
 	if (!navigator.permissions || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return null;
 	for (const name of ['local-network-access', 'loopback-network']) {
@@ -35,6 +44,7 @@ export class ClaudeLink {
 	 * @param current  () => {id, title} of the open document, or null
 	 * @param onState  (state, info) with state 'off' | 'connecting' | 'connected' | 'waiting' | 'replaced'
 	 *                 | 'permission' (the browser is asking the user) | 'blocked' (the user said no)
+ *                 | 'unsupported' (this browser won't let the page connect: use a Chromium browser)
 	 */
 	constructor(commands, current, onState) {
 		this.commands = commands;
@@ -90,14 +100,19 @@ export class ClaudeLink {
 		const next = () => {
 			if (!this.want || this.ws) return;
 			if (i >= ports.length) {
-				this.set('waiting');
+				// a browser that never lets the page through looks just like no server running; say
+				// which it probably is (it keeps trying, in case it is the server after all)
+				this.set(canReachLocal() ? 'waiting' : 'unsupported');
 				const again = this.port ? [this.port, ...PORTS.filter(p => p !== this.port)] : PORTS;
 				this.timer = setTimeout(() => this.attempt(again), 3000);
 				return;
 			}
 			const port = ports[i++];
 			let ws;
-			try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { next(); return; }
+			try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) {
+				if (e && e.name === 'SecurityError') { this.set('unsupported'); return; } // refused outright
+				next(); return;
+			}
 			let welcomed = false;
 			const giveUp = setTimeout(() => { if (!welcomed) ws.close(); }, asking ? 600000 : 2500);
 			ws.onmessage = (e) => {
@@ -120,7 +135,7 @@ export class ClaudeLink {
 				if (!welcomed) { next(); return; }
 				if (this.ws !== ws) return;
 				this.ws = null;
-				if (this.want) { this.set('waiting'); this.timer = setTimeout(() => this.attempt([port, ...PORTS.filter(p => p !== port)]), 2000); }
+				if (this.want) { this.set(canReachLocal() ? 'waiting' : 'unsupported'); this.timer = setTimeout(() => this.attempt([port, ...PORTS.filter(p => p !== port)]), 2000); }
 			};
 		};
 		next();

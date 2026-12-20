@@ -13,11 +13,14 @@
  *   --port    the first port to try for Studio's connection (default 7428)
  *   --studio  Studio's address (default https://jacksonkr.github.io/flanvas-studio/)
  *   --no-open never open the browser; the user opens Studio and presses Connect
+ *   --browser the browser to open Studio in: "default", or a browser's name or path (default:
+ *             Chrome, Edge or Brave when one is installed, since Firefox and Safari don't let
+ *             the page connect to this server)
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -56,9 +59,40 @@ const studioLink = (docId) => {
 	return u.href;
 };
 
+/**
+ * The browser to open Studio in. Studio is an https page and this server is on ws://127.0.0.1:
+ * Chromium browsers allow that connection, Firefox and Safari refuse it, so prefer Chromium
+ * over the user's default browser when one is installed.
+ */
+function chromium() {
+	const want = arg('--browser', '');
+	if (want === 'default') return null;
+	if (want) return process.platform === 'darwin' && !want.includes('/') ? { app: want } : { exe: want };
+	if (process.platform === 'darwin') {
+		for (const app of ['Google Chrome', 'Microsoft Edge', 'Brave Browser', 'Chromium', 'Arc', 'Vivaldi'])
+			for (const dir of ['/Applications', path.join(os.homedir(), 'Applications')]) if (fs.existsSync(path.join(dir, app + '.app'))) return { app };
+		return null;
+	}
+	if (process.platform === 'win32') {
+		const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
+		for (const rel of ['Google\\Chrome\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe', 'BraveSoftware\\Brave-Browser\\Application\\brave.exe'])
+			for (const r of roots) { const f = path.join(r, rel); if (fs.existsSync(f)) return { exe: f }; }
+		return null;
+	}
+	for (const name of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge', 'brave-browser']) {
+		const r = spawnSync('which', [name], { encoding: 'utf8' });
+		if (r.status === 0 && r.stdout.trim()) return { exe: r.stdout.trim() };
+	}
+	return null;
+}
+
 function openBrowser(url) {
-	const [cmd, args] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+	const b = chromium();
+	const [cmd, args] = b && b.app ? ['open', ['-a', b.app, url]]
+		: b && b.exe ? [b.exe, [url]]
+		: process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
 		: process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+	log('opening Studio in ' + (b ? b.app || b.exe : 'the default browser') + ': ' + url);
 	try { spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(); return true; } catch (e) { log('could not open a browser:', e.message); return false; }
 }
 

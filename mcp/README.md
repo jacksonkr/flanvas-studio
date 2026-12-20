@@ -48,13 +48,14 @@ Only pages from Studio's address (or `localhost`) may connect. Browsers always s
 ## Options
 
 ```
-flanvas-mcp [--dir PATH] [--port N] [--studio URL] [--no-open]
+flanvas-mcp [--dir PATH] [--port N] [--studio URL] [--no-open] [--browser NAME]
 ```
 
 - `--dir`: where saved and exported files go. The default is the current folder, or `Documents/Flanvas` when the current folder is a system folder (Claude Desktop starts servers in one).
 - `--port`: the first port to try (default 7428).
 - `--studio`: Studio's address, for example `http://localhost:8765/flanvas-studio/` when you run Studio yourself. The environment variable `FLANVAS_STUDIO_URL` works too.
 - `--no-open`: never open the browser.
+- `--browser`: which browser opens Studio: `default`, or a name or path. Normally Chrome, Edge or Brave when one is installed, because Firefox and Safari don't let the Studio page connect to the server on your computer.
 
 ## Developing
 
