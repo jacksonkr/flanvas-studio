@@ -36,7 +36,7 @@ Then ask, for example: *"Open Flanvas Studio and make a 5-second logo intro for 
 | `run_movie` | Play it with its scripts; get console output, errors and events |
 | `show_frame` | Move your playhead to point something out |
 | `save_document`, `export_html`, `open_file` | `.flanvas.json` files, and HTML for web pages and apps |
-| `export_media` | Lottie (native vector playback in iOS, Android, React Native, Flutter and web apps), animated GIF (with Flash's GIF options), MP4/WebM video, PNG sequence, sprite sheet, PNG/JPEG still |
+| `export_media` | Lottie (native vector playback in iOS, Android, React Native, Flutter and web apps), animated GIF (with Flash's GIF options), MP4/WebM video, PNG sequence, sprite sheet, PNG/JPEG still. Lottie can also be made from a saved `.flanvas.json` (`file`) without Studio open |
 | `integration_guide` | How to put the export into the user's project: where the file goes, the package to add, the code that plays it |
 
 ## How it works

@@ -102,3 +102,46 @@ test('the MCP server relays tools to Studio and writes files', async (t) => {
 	assert.strictEqual(now.document.id, 'd9');
 	second.ws.close();
 });
+
+test('a saved document becomes Lottie without Studio, from the source and from the packed lib/', async (t) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flanvas-mcp-'));
+	const lib = path.join(here, '..', 'lib');
+	const hadLib = fs.existsSync(lib);
+	t.after(() => {
+		fs.rmSync(dir, { recursive: true, force: true });
+		if (!hadLib) fs.rmSync(lib, { recursive: true, force: true });
+	});
+	const doc = {
+		meta: { width: 200, height: 200, fps: 24, background: [10, 20, 30], title: 'Spinner' },
+		chars: { dot: { type: 'shape', paths: [{ d: 'M -10 -10 L 10 -10 L 10 10 L -10 10 Z', fill: { type: 'solid', r: 255, g: 0, b: 0, a: 1 } }] } },
+		timelines: { main: { layers: [{ id: 'l1', name: 'Dot', frames: 24, keyframes: [
+			{ frame: 0, tween: 'motion', label: 'spin', elements: { e1: { id: 'e1', char: 'dot', z: 0, matrix: [1, 0, 0, 1, 50, 100] } } },
+			{ frame: 23, elements: { e1: { id: 'e1', char: 'dot', z: 0, matrix: [1, 0, 0, 1, 150, 100] } } }
+		] }] } }
+	};
+	fs.writeFileSync(path.join(dir, 'spinner.flanvas.json'), JSON.stringify({ format: 'flanvas-studio', document: doc }));
+
+	const run = async (label) => {
+		const client = new Client({ name: 'test', version: '1' });
+		await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(here, '..', 'server.mjs'), '--port', String(PORT + 10), '--no-open', '--dir', dir], stderr: 'ignore' }));
+		try {
+			const r = await client.callTool({ name: 'export_media', arguments: { format: 'lottie', file: 'spinner.flanvas.json', path: label + '/spinner.json', background: 'transparent' } });
+			assert.ok(!r.isError, r.content[0].text);
+			assert.match(r.content[0].text, /200x200, 24 frames/);
+			assert.match(r.content[0].text, /Markers: spin/);
+			assert.match(r.content[0].text, /without Studio/);
+			const lottie = JSON.parse(fs.readFileSync(path.join(dir, label, 'spinner.json'), 'utf8'));
+			assert.strictEqual(lottie.w, 200); assert.strictEqual(lottie.op, 24);
+			const gif = await client.callTool({ name: 'export_media', arguments: { format: 'gif', file: 'spinner.flanvas.json' } });
+			assert.ok(gif.isError); assert.match(gif.content[0].text, /Only Lottie/);
+			const noStudio = await client.callTool({ name: 'export_media', arguments: { format: 'lottie' } });
+			assert.ok(noStudio.isError); assert.match(noStudio.content[0].text, /Stop here and ask the user/);
+		} finally { await client.close(); }
+	};
+	await run('from-source');
+	if (!hadLib) {
+		fs.mkdirSync(lib);
+		for (const f of ['lottie.js', 'normalize.js', 'geom.js', 'model.js']) fs.copyFileSync(path.join(here, '..', '..', 'src', f), path.join(lib, f));
+		await run('from-lib');
+	}
+});

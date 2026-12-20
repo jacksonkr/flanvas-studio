@@ -40,6 +40,13 @@ iOS: in projects whose folders are Xcode "synchronized" groups (the default sinc
 file in the folder is included automatically. In older projects add the file to the app
 target (Copy Bundle Resources); without that, `.named("rocket")` finds nothing at runtime.
 
+iOS projects generated from a spec (XcodeGen's `project.yml`, Tuist's `Project.swift`): make
+the changes in the spec, not in the `.xcodeproj`, which is rebuilt from it. Add the Lottie
+package there (XcodeGen: `packages: Lottie: url: https://github.com/airbnb/lottie-spm.git`,
+`from: 4.5.0`, and `- package: Lottie` under the target's `dependencies`), put the .json in a
+folder the target's `sources` already cover, then run `xcodegen generate` (or `tuist generate`)
+before building. Ask the user to run it if you can't.
+
 ## 3. Play it
 
 ### iOS (Swift)

@@ -69,9 +69,12 @@ async function openStudio(docId) {
 	return bridge.waitForClient(NO_OPEN ? 5000 : 30000);
 }
 
-const notConnected = () => 'Flanvas Studio is not connected. ' + (NO_OPEN
-	? 'Ask the user to open ' + studioLink() + ' (or press Connect in Studio\'s "✳ Claude" dialog).'
-	: 'Call open_studio, or ask the user to open ' + studioLink() + '. If the browser asks whether the page may reach apps on this device, the user should allow it.');
+const notConnected = () => 'Flanvas Studio is not connected, so the tools that build, render and export animations can\'t run yet. '
+	+ 'Stop here and ask the user to open ' + studioLink() + ' in Chrome, Edge or Firefox'
+	+ (NO_OPEN ? ' (or press Connect in Studio\'s "✳ Claude" dialog)' : '')
+	+ ', and to allow it if the browser asks whether the page may reach apps on this device. '
+	+ 'When they say it is open, call open_studio and carry on. Don\'t look for another way to make the animation (such as cloning repositories or writing Lottie by hand): nothing else checks the result. '
+	+ 'A .flanvas.json the user already has can still become Lottie without Studio: export_media with format "lottie" and file.';
 
 /** Sends a command to Studio, opening Studio first if this session never has. */
 async function studio(cmd, args, ms) {
@@ -93,6 +96,34 @@ function filePath(p, ext, fallback) {
 	return path.resolve(DIR, f);
 }
 
+/** The document checker and Lottie converter, run here without Studio (copied into lib/ when the package is packed). */
+async function converter() {
+	for (const dir of ['./lib/', '../src/']) {
+		try {
+			const [{ toLottie }, { normalize }] = await Promise.all([import(dir + 'lottie.js'), import(dir + 'normalize.js')]);
+			return { toLottie, normalize };
+		} catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+	}
+	throw new Error('The Lottie converter is missing from this install of flanvas-mcp; export with Studio connected instead.');
+}
+
+/** Converts a saved .flanvas.json to Lottie here, the way Studio's export does. */
+async function lottieFromFile(file, background) {
+	const src = path.resolve(DIR, String(file));
+	let json;
+	try { json = JSON.parse(fs.readFileSync(src, 'utf8')); } catch (e) { throw new Error('Could not read ' + src + ': ' + e.message); }
+	const { toLottie, normalize } = await converter();
+	const { doc, notes } = normalize(json.format === 'flanvas-studio' ? json.document : json);
+	if (/^#[0-9a-f]{6}$/i.test(background || '')) {
+		const h = background.slice(1);
+		doc.meta = Object.assign({}, doc.meta, { background: [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) });
+	}
+	const r = toLottie(doc, { background: background !== 'transparent' });
+	const base64 = Buffer.from(JSON.stringify(r.json)).toString('base64');
+	const slug = (doc.meta.title || path.basename(src).replace(/\.flanvas\.json$|\.json$/i, '')).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'movie';
+	return { name: slug + '.json', base64, mime: 'application/json', notes, info: Object.assign(r.info, { markers: r.markers, warnings: r.warnings }) };
+}
+
 function guide() { return bundled('llms.txt'); }
 function bundled(name) {
 	for (const f of [path.join(here, name), path.join(here, '..', name)]) {
@@ -106,7 +137,7 @@ const server = new McpServer({ name: 'flanvas', version: pkg.version }, {
 
 How to work:
 1. Read format_guide once: it describes the document format (layers, keyframes, tweens, shapes, symbols, scripts). Frames count from 0 in documents and in these tools.
-2. Studio opens and connects by itself on the first tool that needs it (open_studio does it explicitly).
+2. Studio opens and connects by itself on the first tool that needs it (open_studio does it explicitly). If it doesn't connect, stop and ask the user to open it, as the error says, then carry on; don't try to make the animation another way.
 3. Make a new animation with new_document. To change the open one, call get_document, then edit_document for targeted changes (it keeps everything else, including the user's own edits) or replace_document to rewrite it. Read the document again before editing if the user may have changed it.
 4. Look at your work: render_frames with a few frames (for example [0, 24, 48]) shows them as one picture. Fix what looks wrong. run_movie plays it with scripts and reports console output and events.
 5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page or (kind "app") a movie for iOS/Android apps and iframes, and export_media writes Lottie JSON (native vector playback in iOS, Android, React Native, Flutter and web apps), an animated GIF, MP4/WebM video, PNG sequence, sprite sheet or still image.
@@ -266,6 +297,7 @@ server.registerTool('export_media', {
 	description: 'Renders the open document to a file: Lottie JSON (format "lottie": vectors that lottie-ios, lottie-android, lottie-react-native, Flutter lottie and lottie-web play natively; labels become markers; reports what it left out), an animated GIF (with Flash\'s GIF publish options), MP4 (H.264) or WebM (VP9, can be transparent) video, a PNG sequence or sprite sheet (PNG + TexturePacker JSON, with an animation per frame label) in a .zip, or a PNG/JPEG still. Frames are drawn as vectors at the requested size, with frame scripts running. Defaults give the best quality. Frames are counted from 0.',
 	inputSchema: {
 		format: z.enum(['lottie', 'gif', 'mp4', 'webm', 'png-sequence', 'sprite-sheet', 'png', 'jpeg']),
+		file: z.string().optional().describe('Lottie only: convert this saved .flanvas.json instead of the open document. Works without Studio, e.g. to re-export a design file the user keeps in their project'),
 		path: z.string().optional().describe('File to write: relative to the working folder (studio_status shows it) or absolute. For an app, write straight into the project, e.g. app/src/main/res/raw/loader.json'),
 		width: z.number().int().positive().optional().describe('Pixels; with only one of width/height the other keeps the proportions'),
 		height: z.number().int().positive().optional(),
@@ -296,9 +328,10 @@ server.registerTool('export_media', {
 		columns: z.number().int().min(0).optional().describe('Sprite sheet columns (0 = automatic)'),
 		padding: z.number().int().min(0).optional().describe('Sprite sheet pixels between frames')
 	}
-}, tool(async ({ format, path: p, gif, ...rest }) => {
+}, tool(async ({ format, file, path: p, gif, ...rest }) => {
 	const options = Object.assign({}, rest, gif || {});
-	const r = await studio('export_media', { format, options }, 600000);
+	if (file && format !== 'lottie') throw new Error('Only Lottie can be exported from a file without Studio. For ' + format + ', open the document in Studio (open_file) and export it from there.');
+	const r = file ? await lottieFromFile(file, options.background) : await studio('export_media', { format, options }, 600000);
 	const f = filePath(p, EXT[format], r.name);
 	fs.mkdirSync(path.dirname(f), { recursive: true });
 	const bytes = Buffer.from(r.base64, 'base64');
@@ -310,6 +343,8 @@ server.registerTool('export_media', {
 		lines[1] = i.width + 'x' + i.height + ', ' + i.frames + ' frames, ' + i.seconds + ' s at ' + i.fps + ' fps, ' + (i.loop ? 'loops' : 'play once (a frame script stops it)') + ', ' + i.layers + ' layers';
 		lines.push(i.markers.length ? 'Markers: ' + i.markers.map(m => m.name + ' (frames ' + m.frame + '-' + (m.frame + m.duration - 1) + ')').join(', ') : 'No markers (add frame labels to play sections by name).');
 		if (i.warnings.length) lines.push('Left out of the Lottie file:\n- ' + i.warnings.join('\n- '));
+		if (r.notes && r.notes.length) lines.push('Fixed in the document while converting:\n- ' + r.notes.join('\n- '));
+		if (file) lines.push('Converted without Studio, so nothing was rendered to check it: when Studio is available, open the file there (open_file) and look at it with render_frames.');
 		lines.push('To use it in an app, see integration_guide.');
 	}
 	const content = [{ type: 'text', text: lines.join('\n') }];
