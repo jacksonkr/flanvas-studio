@@ -12,7 +12,8 @@
  *
  *   const { code, html, warnings } = toCode(plainDoc, { flanvasSrc: 'flanvas.js' });
  *
- * code is the script alone (load flanvas.js first); html is a page that plays it. The result
+ * code is the script alone (load flanvas.js and set stage.canvas first; it ends by calling
+ * start()); html is a page that plays it. The result
  * plays the same frames as compile() + the SWF player (tests/codegen.test.mjs checks that).
  */
 import { decompose, parsePath, lerpShapes } from './geom.js';
@@ -47,7 +48,7 @@ export function toCode(doc, opts = {}) {
 	const title = meta.title || 'Untitled';
 	const W = meta.width || 550, H = meta.height || 400, fps = meta.fps || 24;
 	const bg = Array.isArray(meta.background) ? hexColor(meta.background) : '0xffffff';
-	const code = [
+	const defs = [
 		`/*\n * ${commentSafe(title)}: exported from Flanvas Studio as plain Flanvas code.\n *\n` +
 		` * Load flanvas.js first. Each symbol is a class, each shape a drawing function and each\n` +
 		` * object's motion a list of keyframes, so nothing here needs Studio or the timeline\n` +
@@ -56,8 +57,9 @@ export function toCode(doc, opts = {}) {
 		HELPER,
 		ctx.drawings.length ? '/* ---- drawings ---- */\n\n' + ctx.drawings.join('\n\n') : '',
 		'/* ---- timelines ---- */\n\n' + bodies.join('\n\n'),
-		`/* ---- start ---- */\n\nstage.frameRate = ${fps};\nstage.color = ${bg};\nvar movie = new MovieEvents(); // movie.emit(name, data) in scripts; movie.on(name, fn) for the page\nvar root = new Main();\nstage.addChild(root);\nroot.begin();\n`
+		`/* ---- start ---- */\n\nvar movie = new MovieEvents(); // movie.emit(name, data) in scripts; movie.on(name, fn) for the page\nvar root = null;\n\n/** Plays the movie on the stage: set stage.canvas first. */\nfunction start() {\n\tstage.frameRate = ${fps};\n\tstage.color = ${bg};\n\troot = new Main();\n\tstage.addChild(root);\n\troot.begin();\n}`
 	].filter(Boolean).join('\n\n');
+	const code = defs + '\n\nstart();\n';
 
 	const warnings = Array.from(ctx.warnings.values()).map(w => w.count > 1 ? w.text + ' (' + w.count + ' times)' : w.text);
 	const src = opts.flanvasSrc || 'flanvas.js';
@@ -78,9 +80,12 @@ ${runtime}
 <body>
 <canvas id="stage" width="${W}" height="${H}"></canvas>
 <script>
-stage.canvas = document.getElementById('stage');
+${scriptSafe(defs)}
 
-${scriptSafe(code)}
+window.onload = function () {
+	stage.canvas = document.getElementById('stage');
+	start();
+};
 </script>
 </body>
 </html>
@@ -408,6 +413,15 @@ function emitRun(ctx, run, into, out) {
 	let prev = DEFAULTS;
 	run.keys.forEach((k, i) => {
 		const st = keyState(ctx, k, isShape, run);
+		// write each angle as the one before it plus the short way round (240, not -120): the same
+		// turn the tween makes, in the numbers a person would write
+		for (const key of ['rotation', 'skewX', 'skewY']) {
+			if (typeof st[key] !== 'number' || typeof prev[key] !== 'number') continue;
+			let d = st[key] - prev[key];
+			while (d > 180) d -= 360;
+			while (d < -180) d += 360;
+			st[key] = r2(prev[key] + d);
+		}
 		const parts = [`frame: ${k.frame}`];
 		const differs = (key) => JSON.stringify(code(prev[key])) !== JSON.stringify(code(st[key]));
 		for (const key of ['x', 'y', 'scaleX', 'scaleY']) if ((i === 0 && (key === 'x' || key === 'y')) || differs(key)) parts.push(`${key}: ${code(st[key])}`);

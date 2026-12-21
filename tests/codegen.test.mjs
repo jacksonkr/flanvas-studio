@@ -67,7 +67,7 @@ function quietly(fn) {
 	try { return fn(); } finally { console.log = log; console.error = err; if (errors.length) throw new Error(errors.join('\n')); }
 }
 
-function viaPlayer(doc, frames) {
+function viaPlayer(doc, frames, before) {
 	return quietly(() => {
 		const { movie: data } = compile(JSON.parse(JSON.stringify(doc)), { includeHidden: true, scripts: true });
 		const movie = new F.swf.SWFMovie(P.revive(data));
@@ -75,6 +75,7 @@ function viaPlayer(doc, frames) {
 		F.stage.removeChildren();
 		F.stage.addChild(movie.createRoot());
 		F._internal.drainActions();
+		if (before) before();
 		const out = [];
 		for (let i = 0; i < frames; ++i) { out.push(picture()); F.stage._tick(); }
 		movie.dispose();
@@ -83,11 +84,12 @@ function viaPlayer(doc, frames) {
 	});
 }
 
-function viaCode(doc, frames) {
+function viaCode(doc, frames, before) {
 	return quietly(() => {
 		const { code } = toCode(JSON.parse(JSON.stringify(doc)));
 		F.stage.removeChildren();
 		new Function('flanvas', 'stage', code)(F, F.stage);
+		if (before) before();
 		const out = [];
 		for (let i = 0; i < frames; ++i) { out.push(picture()); F.stage._tick(); }
 		F.stage.removeChildren();
@@ -95,8 +97,8 @@ function viaCode(doc, frames) {
 	});
 }
 
-function same(doc, frames) {
-	const a = viaPlayer(doc, frames), b = viaCode(doc, frames);
+function same(doc, frames, before) {
+	const a = viaPlayer(doc, frames, before), b = viaCode(doc, frames, before);
 	for (let i = 0; i < frames; ++i) close(b[i], a[i], 'frame ' + i);
 	return a;
 }
@@ -108,10 +110,26 @@ for (const [id, make] of Object.entries(TUTORIALS)) {
 	});
 }
 
-test('code export draws what the player draws: the rocket sample (symbols, shape tween, labels, scripts)', () => {
-	const json = JSON.parse(fs.readFileSync(new URL('../samples/rocket.flanvas.json', import.meta.url), 'utf8'));
-	const { doc } = normalize(json.format === 'flanvas-studio' ? json.document : json);
-	same(doc, 120);
+for (const file of ['rocket', 'like-button', 'loading-dots', 'logo-reveal', 'walkthrough/sunrise-1-draft', 'walkthrough/sunrise-2-edited']) {
+	test('code export draws what the player draws: samples/' + file, () => {
+		const json = JSON.parse(fs.readFileSync(new URL('../samples/' + file + '.flanvas.json', import.meta.url), 'utf8'));
+		const { doc } = normalize(json.format === 'flanvas-studio' ? json.document : json);
+		same(doc, 120);
+	});
+}
+
+test('code export: the like button pops when clicked, as in the player', () => {
+	const json = JSON.parse(fs.readFileSync(new URL('../samples/like-button.flanvas.json', import.meta.url), 'utf8'));
+	const { doc } = normalize(json.document || json);
+	const frames = same(doc, 40, () => F.stage.getChildAt(0).getChildByName('heart').dispatchEvent(new F.MouseEvent('click')));
+	assert.notDeepStrictEqual(frames[0], frames[8], 'it pops');
+});
+
+test('the walkthrough\'s code page is the code export of step 2', () => {
+	const json = JSON.parse(fs.readFileSync(new URL('../samples/walkthrough/sunrise-2-edited.flanvas.json', import.meta.url), 'utf8'));
+	const { doc } = normalize(json.document || json);
+	const page = fs.readFileSync(new URL('../samples/walkthrough/sunrise-3-code.html', import.meta.url), 'utf8');
+	assert.strictEqual(page, toCode(doc, { flanvasSrc: '../../../Flanvas/src/flanvas.js' }).html, 'regenerate it: node tools/export.mjs samples/walkthrough/sunrise-2-edited.flanvas.json samples/walkthrough/sunrise-3-code.html --code --flanvas ../../../Flanvas/src/flanvas.js');
 });
 
 test('code export: motion and shape tweens, skew, color, masks, ranks and a partner tween', () => {

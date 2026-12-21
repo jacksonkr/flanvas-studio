@@ -1,0 +1,581 @@
+{
+ "format": "flanvas-studio",
+ "formatVersion": 1,
+ "document": {
+  "meta": {
+   "width": 480,
+   "height": 270,
+   "fps": 30,
+   "background": [
+    11,
+    11,
+    18
+   ],
+   "title": "Logo reveal"
+  },
+  "chars": {
+   "sxzvkt73j": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 255,
+       "g": 255,
+       "b": 255,
+       "a": 1
+      },
+      "d": "M118 105L148 105L148 165L118 165ZM170 105L188 105L188 150L218 150L218 165L170 165ZM232 105L262 105Q292 105 292 135Q292 165 262 165L232 165ZM306 105L366 105L366 120L326 120L326 128L360 128L360 142L326 142L326 150L366 150L366 165L306 165Z"
+     }
+    ],
+    "bounds": {
+     "x": 118,
+     "y": 105,
+     "width": 248,
+     "height": 60
+    }
+   },
+   "sxgcm263n": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "linear",
+       "matrix": [
+        0.01708984375,
+        0,
+        0,
+        0.09765625,
+        0,
+        0
+       ],
+       "stops": [
+        [
+         0,
+         255,
+         255,
+         255,
+         0
+        ],
+        [
+         0.5,
+         255,
+         255,
+         255,
+         0.8
+        ],
+        [
+         1,
+         255,
+         255,
+         255,
+         0
+        ]
+       ],
+       "spread": "pad",
+       "interp": "rgb",
+       "focal": 0
+      },
+      "d": "M-14 -80L14 -80L14 80L-14 80L-14 -80Z"
+     }
+    ],
+    "bounds": {
+     "x": -14,
+     "y": -80,
+     "width": 28,
+     "height": 160
+    }
+   },
+   "s4zsshz3s": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 0,
+       "g": 0,
+       "b": 0,
+       "a": 1
+      },
+      "d": "M0 0L300 0L300 120L0 120L0 0Z"
+     }
+    ],
+    "bounds": {
+     "x": 0,
+     "y": 0,
+     "width": 300,
+     "height": 120
+    }
+   },
+   "s827tti3w": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "linear",
+       "matrix": [
+        0.1513671875,
+        0,
+        0,
+        0.03662109375,
+        242,
+        135
+       ],
+       "stops": [
+        [
+         0,
+         244,
+         114,
+         182,
+         1
+        ],
+        [
+         0.5,
+         167,
+         139,
+         250,
+         1
+        ],
+        [
+         1,
+         56,
+         189,
+         248,
+         1
+        ]
+       ],
+       "spread": "pad",
+       "interp": "rgb",
+       "focal": 0
+      },
+      "d": "M118 105L148 105L148 165L118 165ZM170 105L188 105L188 150L218 150L218 165L170 165ZM232 105L262 105Q292 105 292 135Q292 165 262 165L232 165ZM306 105L366 105L366 120L326 120L326 128L360 128L360 142L326 142L326 150L366 150L366 165L306 165Z"
+     }
+    ],
+    "bounds": {
+     "x": 118,
+     "y": 105,
+     "width": 248,
+     "height": 60
+    }
+   },
+   "s5vnmw340": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 167,
+       "g": 139,
+       "b": 250,
+       "a": 1
+      },
+      "d": "M-124 -2L124 -2L124 2L-124 2L-124 -2Z"
+     }
+    ],
+    "bounds": {
+     "x": -124,
+     "y": -2,
+     "width": 248,
+     "height": 4
+    }
+   },
+   "slw1c8x43": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 255,
+       "g": 255,
+       "b": 255,
+       "a": 1
+      },
+      "d": "M118 105L148 105L148 165L118 165ZM170 105L200 105Q230 105 230 135Q230 165 200 165L170 165ZM244 105L262 105L262 150L292 150L292 165L244 165ZM306 105L366 105L366 120L326 120L326 128L360 128L360 142L326 142L326 150L366 150L366 165L306 165Z"
+     }
+    ],
+    "bounds": {
+     "x": 118,
+     "y": 105,
+     "width": 248,
+     "height": 60
+    }
+   },
+   "s2c5lah44": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "linear",
+       "matrix": [
+        0.1513671875,
+        0,
+        0,
+        0.03662109375,
+        242,
+        135
+       ],
+       "stops": [
+        [
+         0,
+         244,
+         114,
+         182,
+         1
+        ],
+        [
+         0.5,
+         167,
+         139,
+         250,
+         1
+        ],
+        [
+         1,
+         56,
+         189,
+         248,
+         1
+        ]
+       ],
+       "spread": "pad",
+       "interp": "rgb",
+       "focal": 0
+      },
+      "d": "M118 105L148 105L148 165L118 165ZM170 105L200 105Q230 105 230 135Q230 165 200 165L170 165ZM244 105L262 105L262 150L292 150L292 165L244 165ZM306 105L366 105L366 120L326 120L326 128L360 128L360 142L326 142L326 150L366 150L366 165L306 165Z"
+     }
+    ],
+    "bounds": {
+     "x": 118,
+     "y": 105,
+     "width": 248,
+     "height": 60
+    }
+   }
+  },
+  "timelines": {
+   "main": {
+    "layers": [
+     {
+      "id": "Lv9z3cm3d",
+      "name": "Actions",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 90,
+      "keyframes": [
+       {
+        "id": "Kg23ktj3e",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "reveal",
+        "script": "",
+        "elements": {}
+       },
+       {
+        "id": "Kx644x23f",
+        "frame": 59,
+        "tween": "none",
+        "ease": 0,
+        "label": "shine",
+        "script": "",
+        "elements": {}
+       },
+       {
+        "id": "Kgmpzet3g",
+        "frame": 89,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "stop(); movie.emit('revealed');",
+        "elements": {}
+       }
+      ]
+     },
+     {
+      "id": "Laya8vw3h",
+      "name": "Shine mask",
+      "type": "mask",
+      "visible": true,
+      "locked": false,
+      "frames": 90,
+      "keyframes": [
+       {
+        "id": "Kzrrydl3i",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "wm": {
+          "id": "wm",
+          "char": "slw1c8x43",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ],
+      "maskCount": 1
+     },
+     {
+      "id": "Lyerauf3k",
+      "name": "Shine",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 90,
+      "keyframes": [
+       {
+        "id": "Koprvjy3l",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {}
+       },
+       {
+        "id": "Keq7hps3m",
+        "frame": 59,
+        "tween": "motion",
+        "ease": 30,
+        "label": "",
+        "script": "",
+        "elements": {
+         "sh": {
+          "id": "sh",
+          "char": "sxgcm263n",
+          "z": 0,
+          "matrix": [
+           0.939693,
+           0.34202,
+           -0.34202,
+           0.939693,
+           90,
+           135
+          ]
+         }
+        }
+       },
+       {
+        "id": "K1eaet83o",
+        "frame": 80,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "sh": {
+          "id": "sh",
+          "char": "sxgcm263n",
+          "z": 0,
+          "matrix": [
+           0.939693,
+           0.34202,
+           -0.34202,
+           0.939693,
+           400,
+           135
+          ]
+         }
+        }
+       },
+       {
+        "id": "Kr4xnok3p",
+        "frame": 81,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {}
+       }
+      ]
+     },
+     {
+      "id": "L6y1reg3q",
+      "name": "Wipe mask",
+      "type": "mask",
+      "visible": true,
+      "locked": false,
+      "frames": 90,
+      "keyframes": [
+       {
+        "id": "Ktr5wv13r",
+        "frame": 0,
+        "tween": "motion",
+        "ease": 70,
+        "label": "",
+        "script": "",
+        "elements": {
+         "wp": {
+          "id": "wp",
+          "char": "s4zsshz3s",
+          "z": 0,
+          "matrix": [
+           0.01,
+           0,
+           0,
+           1,
+           90,
+           75
+          ]
+         }
+        }
+       },
+       {
+        "id": "Ki8rbth3t",
+        "frame": 40,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "wp": {
+          "id": "wp",
+          "char": "s4zsshz3s",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           90,
+           75
+          ]
+         }
+        }
+       }
+      ],
+      "maskCount": 1
+     },
+     {
+      "id": "Lylvz993u",
+      "name": "Wordmark",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 90,
+      "keyframes": [
+       {
+        "id": "Kldvyhp3v",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "w": {
+          "id": "w",
+          "char": "s2c5lah44",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "Lt1utx93x",
+      "name": "Underline",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 90,
+      "keyframes": [
+       {
+        "id": "Klgo8a23y",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {}
+       },
+       {
+        "id": "Kng3cl13z",
+        "frame": 30,
+        "tween": "motion",
+        "ease": 80,
+        "label": "",
+        "script": "",
+        "elements": {
+         "u": {
+          "id": "u",
+          "char": "s5vnmw340",
+          "z": 0,
+          "matrix": [
+           0.01,
+           0,
+           0,
+           1,
+           242,
+           182
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "K9g1urx41",
+        "frame": 55,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "u": {
+          "id": "u",
+          "char": "s5vnmw340",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           242,
+           182
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "format": "flanvas-studio",
+  "formatVersion": 1
+ }
+}

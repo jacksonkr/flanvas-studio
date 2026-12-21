@@ -117,7 +117,7 @@ test('a saved Studio document passes through unchanged in meaning', async () => 
 	}
 });
 
-test('the "Made with AI" samples open and play', async () => {
+test('the document samples open and play', async () => {
 	const fs = await import('node:fs');
 	const { SAMPLES } = await import('../src/samples.js');
 	const files = SAMPLES.flatMap(g => g.items).map(i => i[1]).filter(p => p.startsWith('studio:'));
@@ -126,7 +126,8 @@ test('the "Made with AI" samples open and play', async () => {
 		const { doc, notes } = normalize(JSON.parse(fs.readFileSync(new URL('../' + p.slice(7), import.meta.url), 'utf8')));
 		assert.deepStrictEqual(notes, [], p);
 		const frames = play(doc, 30);
-		assert.notStrictEqual(frames[0], frames[29], p + ' moves');
+		// the like button waits for a click on frame 1 (the code export test clicks it)
+		if (!/like-button/.test(p)) assert.notStrictEqual(frames[0], frames[29], p + ' moves');
 	}
 });
 

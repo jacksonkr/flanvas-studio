@@ -59,6 +59,8 @@ class Rocket extends Timeline {
 }
 ```
 
+The start screen's **From a prompt to a timeline to code** samples show the whole trip: an animation Claude built through the MCP server, the same document after timeline edits (a keyframe moved, eases changed, a layer added), and its code export.
+
 The tests play every tutorial and sample both ways (the timeline through the player, and the generated code) and compare what is drawn on every frame.
 
 ## GIF, video and image export

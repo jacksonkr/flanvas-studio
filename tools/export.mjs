@@ -15,7 +15,8 @@
  * lottie-web (see integrate.md); --transparent leaves out the background.
  * --code writes the animation as plain Flanvas code (ActionScript 3 style JavaScript: drawing
  * functions, a class per symbol, keyframes in code) that needs only flanvas.js: a .js file is the
- * code alone, an .html file a page with flanvas.js inside.
+ * code alone, an .html file a page with flanvas.js inside (or, with --flanvas <src>, one that
+ * loads it from there).
  * The Flanvas runtime is read from ../Flanvas or FLANVAS_DIR.
  */
 import fs from 'node:fs';
@@ -30,6 +31,8 @@ import { toCode } from '../src/codegen.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const app = args.includes('--app');
+const flanvasAt = args.indexOf('--flanvas');
+const flanvasSrc = flanvasAt >= 0 ? args.splice(flanvasAt, 2)[1] : null;
 const [src, out] = args.filter(a => !a.startsWith('--'));
 if (!src || !out) {
 	console.error('usage: node tools/export.mjs <document.flanvas.json | tutorial:id> <out.html> [--app]\n       node tools/export.mjs <document.flanvas.json | tutorial:id> <out.json> [--transparent]   (Lottie)\n       node tools/export.mjs <document.flanvas.json | tutorial:id> <out.js | out.html> --code   (plain Flanvas code)');
@@ -52,7 +55,7 @@ const flanvasDir = process.env.FLANVAS_DIR || path.resolve(here, '..', '..', 'Fl
 
 if (args.includes('--code') || out.toLowerCase().endsWith('.js')) {
 	const asPage = !out.toLowerCase().endsWith('.js');
-	const r = toCode(JSON.parse(JSON.stringify(fixed)), asPage ? { flanvasInline: fs.readFileSync(path.join(flanvasDir, 'src/flanvas.js'), 'utf8') } : {});
+	const r = toCode(JSON.parse(JSON.stringify(fixed)), asPage ? (flanvasSrc ? { flanvasSrc } : { flanvasInline: fs.readFileSync(path.join(flanvasDir, 'src/flanvas.js'), 'utf8') }) : {});
 	fs.writeFileSync(out, asPage ? r.html : r.code);
 	for (const w of r.warnings) console.warn('left out: ' + w);
 	console.log('wrote ' + out + ' (plain Flanvas code, ' + r.info.classes + ' timeline class' + (r.info.classes === 1 ? '' : 'es') + ', ' + r.info.drawings + ' drawing' + (r.info.drawings === 1 ? '' : 's') + (asPage ? '' : '; load flanvas.js before it and set stage.canvas') + ')');

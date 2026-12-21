@@ -1,0 +1,719 @@
+{
+ "format": "flanvas-studio",
+ "formatVersion": 1,
+ "document": {
+  "meta": {
+   "width": 480,
+   "height": 320,
+   "fps": 24,
+   "background": [
+    22,
+    33,
+    62
+   ],
+   "title": "Sunrise"
+  },
+  "chars": {
+   "Sun": {
+    "type": "symbol",
+    "kind": "movieclip",
+    "name": "Sun"
+   },
+   "Rays": {
+    "type": "symbol",
+    "kind": "movieclip",
+    "name": "Rays"
+   },
+   "Cloud": {
+    "type": "symbol",
+    "kind": "movieclip",
+    "name": "Cloud"
+   },
+   "sg9kr5k7": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "radial",
+       "matrix": [
+        0.04150390625,
+        0,
+        0,
+        0.04150390625,
+        0,
+        0
+       ],
+       "stops": [
+        [
+         0,
+         255,
+         243,
+         176,
+         1
+        ],
+        [
+         1,
+         255,
+         183,
+         3,
+         1
+        ]
+       ],
+       "spread": "pad",
+       "interp": "rgb",
+       "focal": 0
+      },
+      "d": "M34 0Q34 14.08 24.04 24.04Q14.08 34 0 34Q-14.08 34 -24.04 24.04Q-34 14.08 -34 0Q-34 -14.08 -24.04 -24.04Q-14.08 -34 0 -34Q14.08 -34 24.04 -24.04Q34 -14.08 34 0Z"
+     }
+    ],
+    "bounds": {
+     "x": -34,
+     "y": -34,
+     "width": 68,
+     "height": 68
+    }
+   },
+   "sxkdl0va": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 255,
+       "g": 209,
+       "b": 102,
+       "a": 1
+      },
+      "d": "M0 -62L7 -44L-7 -44ZM0 62L7 44L-7 44ZM-62 0L-44 7L-44 -7ZM62 0L44 7L44 -7ZM44 -44L36 -26L26 -36ZM-44 44L-36 26L-26 36ZM-44 -44L-26 -36L-36 -26ZM44 44L26 36L36 26Z"
+     }
+    ],
+    "bounds": {
+     "x": -62,
+     "y": -62,
+     "width": 124,
+     "height": 124
+    }
+   },
+   "sug8g5nd": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 241,
+       "g": 245,
+       "b": 249,
+       "a": 1
+      },
+      "d": "M-50 10Q-50 -10 -30 -10Q-25 -30 0 -28Q20 -40 35 -18Q55 -18 55 2Q55 18 38 18L-38 18Q-50 18 -50 10Z"
+     }
+    ],
+    "bounds": {
+     "x": -50,
+     "y": -40,
+     "width": 105,
+     "height": 58
+    }
+   },
+   "svgj3gqm": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 45,
+       "g": 106,
+       "b": 79,
+       "a": 1
+      },
+      "d": "M0 250Q120 190 240 240Q360 200 480 245L480 320L0 320Z"
+     },
+     {
+      "fill": {
+       "type": "solid",
+       "r": 27,
+       "g": 67,
+       "b": 50,
+       "a": 1
+      },
+      "d": "M0 280Q160 240 300 275Q400 255 480 280L480 320L0 320Z"
+     }
+    ],
+    "bounds": {
+     "x": 0,
+     "y": 190,
+     "width": 480,
+     "height": 130
+    }
+   },
+   "scpjcans": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "linear",
+       "matrix": [
+        1.1959441397923373e-17,
+        0.19531250000000003,
+        -0.29296875,
+        1.7939162096885056e-17,
+        240,
+        160
+       ],
+       "stops": [
+        [
+         0,
+         22,
+         33,
+         62,
+         1
+        ],
+        [
+         1,
+         83,
+         52,
+         131,
+         1
+        ]
+       ],
+       "spread": "pad",
+       "interp": "rgb",
+       "focal": 0
+      },
+      "d": "M0 0L480 0L480 320L0 320L0 0Z"
+     }
+    ],
+    "bounds": {
+     "x": 0,
+     "y": 0,
+     "width": 480,
+     "height": 320
+    }
+   },
+   "stg2ml6u": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "linear",
+       "matrix": [
+        1.1959441397923373e-17,
+        0.19531250000000003,
+        -0.29296875,
+        1.7939162096885056e-17,
+        240,
+        160
+       ],
+       "stops": [
+        [
+         0,
+         76,
+         201,
+         240,
+         1
+        ],
+        [
+         1,
+         255,
+         214,
+         165,
+         1
+        ]
+       ],
+       "spread": "pad",
+       "interp": "rgb",
+       "focal": 0
+      },
+      "d": "M0 0L480 0L480 320L0 320L0 0Z"
+     }
+    ],
+    "bounds": {
+     "x": 0,
+     "y": 0,
+     "width": 480,
+     "height": 320
+    }
+   }
+  },
+  "timelines": {
+   "Sun": {
+    "layers": [
+     {
+      "id": "L64xmta0",
+      "name": "Rays",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 36,
+      "keyframes": [
+       {
+        "id": "Kk516301",
+        "frame": 0,
+        "tween": "motion",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "r": {
+          "id": "r",
+          "char": "Rays",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Kstgbyt2",
+        "frame": 12,
+        "tween": "motion",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "r": {
+          "id": "r",
+          "char": "Rays",
+          "z": 0,
+          "matrix": [
+           -0.5,
+           0.866025,
+           -0.866025,
+           -0.5,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Ks9ri373",
+        "frame": 24,
+        "tween": "motion",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "r": {
+          "id": "r",
+          "char": "Rays",
+          "z": 0,
+          "matrix": [
+           -0.5,
+           -0.866025,
+           0.866025,
+           -0.5,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Kljdpnb4",
+        "frame": 35,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "r": {
+          "id": "r",
+          "char": "Rays",
+          "z": 0,
+          "matrix": [
+           0.984808,
+           -0.173648,
+           0.173648,
+           0.984808,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "Ls77wte5",
+      "name": "Disc",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 36,
+      "keyframes": [
+       {
+        "id": "Kfzt6wt6",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "d": {
+          "id": "d",
+          "char": "sg9kr5k7",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "Rays": {
+    "layers": [
+     {
+      "id": "Loojbbu8",
+      "name": "Rays",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 1,
+      "keyframes": [
+       {
+        "id": "K82x1ty9",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "rays": {
+          "id": "rays",
+          "char": "sxkdl0va",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "Cloud": {
+    "layers": [
+     {
+      "id": "Lvzb6krb",
+      "name": "Puffs",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 1,
+      "keyframes": [
+       {
+        "id": "Kd7t83wc",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "c": {
+          "id": "c",
+          "char": "sug8g5nd",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "main": {
+    "layers": [
+     {
+      "id": "Lgxyvele",
+      "name": "Actions",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 48,
+      "keyframes": [
+       {
+        "id": "Krho0lmf",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "rise",
+        "script": "",
+        "elements": {}
+       },
+       {
+        "id": "K9bfxceg",
+        "frame": 47,
+        "tween": "none",
+        "ease": 0,
+        "label": "day",
+        "script": "stop(); movie.emit('day');",
+        "elements": {}
+       }
+      ]
+     },
+     {
+      "id": "Ldncvqmh",
+      "name": "Cloud",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 48,
+      "keyframes": [
+       {
+        "id": "K0jzqwhi",
+        "frame": 0,
+        "tween": "motion",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "cl": {
+          "id": "cl",
+          "char": "Cloud",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           -60,
+           90
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.9,
+           0,
+           0,
+           0,
+           0
+          ],
+          "name": "cloud"
+         }
+        }
+       },
+       {
+        "id": "K3j21kuj",
+        "frame": 47,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "cl": {
+          "id": "cl",
+          "char": "Cloud",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           330,
+           80
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.9,
+           0,
+           0,
+           0,
+           0
+          ],
+          "name": "cloud"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "Lgz7dksk",
+      "name": "Hills",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 48,
+      "keyframes": [
+       {
+        "id": "K14ll08l",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "h": {
+          "id": "h",
+          "char": "svgj3gqm",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "L0uhjvon",
+      "name": "Sun",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 48,
+      "keyframes": [
+       {
+        "id": "K346zmao",
+        "frame": 0,
+        "tween": "motion",
+        "ease": 60,
+        "label": "",
+        "script": "",
+        "elements": {
+         "s": {
+          "id": "s",
+          "char": "Sun",
+          "z": 0,
+          "matrix": [
+           0.7,
+           0,
+           0,
+           0.7,
+           240,
+           300
+          ],
+          "name": "sun"
+         }
+        }
+       },
+       {
+        "id": "Kmgsjiop",
+        "frame": 30,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "s": {
+          "id": "s",
+          "char": "Sun",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           240,
+           120
+          ],
+          "name": "sun"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "Lod6lwmq",
+      "name": "Sky",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 48,
+      "keyframes": [
+       {
+        "id": "Kj8k1aqr",
+        "frame": 0,
+        "tween": "shape",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "sky": {
+          "id": "sky",
+          "char": "scpjcans",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Knslh4wt",
+        "frame": 30,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "sky": {
+          "id": "sky",
+          "char": "stg2ml6u",
+          "z": 0,
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "format": "flanvas-studio",
+  "formatVersion": 1
+ }
+}

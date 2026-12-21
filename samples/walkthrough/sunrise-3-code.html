@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunrise</title>
+<style>
+	html, body { margin: 0; height: 100%; background: #222; }
+	body { display: flex; align-items: center; justify-content: center; }
+	canvas { display: block; max-width: 100%; max-height: 100%; }
+</style>
+<script src="../../../Flanvas/src/flanvas.js"></script>
+</head>
+<body>
+<canvas id="stage" width="480" height="320"></canvas>
+<script>
+/*
+ * Sunrise: exported from Flanvas Studio as plain Flanvas code.
+ *
+ * Load flanvas.js first. Each symbol is a class, each shape a drawing function and each
+ * object's motion a list of keyframes, so nothing here needs Studio or the timeline
+ * format: edit it like any ActionScript. Frames in place() and script() count from 0;
+ * gotoAndPlay(n) counts from 1, as in Flash.
+ */
+
+/* ---- Timeline: a MovieClip whose frames are written in code ---- */
+
+var MovieClip = flanvas.MovieClip, Sprite = flanvas.Sprite, Shape = flanvas.Shape, Matrix = flanvas.Matrix,
+	ColorTransform = flanvas.ColorTransform, Loader = flanvas.Loader, URLRequest = flanvas.URLRequest;
+
+class Timeline extends MovieClip {
+	/** frames: how many; labels: {name: frame (from 0)} */
+	constructor(frames, labels) {
+		var list = [];
+		for (var i = 0; i < frames; i++) list.push({});
+		for (var name in labels || {}) list[labels[name]].label = name;
+		super({ frames: list });
+		this.tracks = [];
+		this.scripts = {};
+		this.groups = [];
+		this.born = [];
+		this.depths = new Map();
+		this.depthCount = 0;
+	}
+
+	/**
+	 * An object on this timeline from its first key's frame to until (inclusive). make() creates
+	 * it each time it comes on. keys: [{frame, x, y, scaleX, scaleY, rotation, skewX, skewY,
+	 * alpha, color, filters, blendMode, visible, draw, tween, ease}], each one changing what it
+	 * names; tween: true moves it smoothly to the next key, ease -100 (in) .. 100 (out).
+	 */
+	place(make, keys, options) {
+		options = options || {};
+		var state = { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, skewX: null, skewY: null, color: null, alpha: 1,
+			filters: null, blendMode: 'normal', visible: true, draw: null };
+		var full = keys.map(function (k) {
+			state = Object.assign({}, state, { tween: false, ease: 0 }, k);
+			if ('rotation' in k) { state.skewX = state.skewY = null; }
+			return state;
+		});
+		this.tracks.push({ make: make, keys: keys, full: full, until: options.until, name: options.name, into: options.into || this, depth: ++this.depthCount, obj: null });
+	}
+
+	/** A Sprite that stays on this timeline, for masking: group.mask = maskGroup */
+	group(into) {
+		var g = new Sprite();
+		this.insert(g, into || this, ++this.depthCount);
+		this.groups.push(g);
+		return g;
+	}
+
+	script(frame, fn) { (this.scripts[frame] || (this.scripts[frame] = [])).push(fn); }
+
+	/** Call at the end of the constructor, once everything is placed. */
+	ready() {
+		for (var f = 0; f < this.totalFrames; f++) this.addFrameScript(f, this.enter.bind(this, f));
+		this.show(0);
+	}
+
+	/** Runs frame 1's scripts; the timeline that places this one calls it, and so does the start code for root. */
+	begin() { this.runScripts(0); this.startBorn(); }
+
+	enter(f) { this.show(f); this.runScripts(f); this.startBorn(); }
+
+	startBorn() { var list = this.born; this.born = []; list.forEach(function (t) { t.begin(); }); }
+
+	runScripts(f) {
+		var self = this;
+		var fns = ['stop', 'play', 'gotoAndPlay', 'gotoAndStop', 'nextFrame', 'prevFrame'].map(function (k) { return self[k].bind(self); });
+		(this.scripts[f] || []).forEach(function (fn) {
+			try { fn.apply(self, fns); } catch (e) { console.error('frame ' + (f + 1) + ' script:', e); }
+		});
+	}
+
+	getChildByName(name) {
+		var found = super.getChildByName(name);
+		for (var i = 0; !found && i < this.groups.length; i++) found = this.groups[i].getChildByName(name);
+		return found;
+	}
+
+	insert(obj, into, depth) {
+		this.depths.set(obj, depth);
+		var i = 0, n = into.numChildren;
+		while (i < n && !(this.depths.get(into.getChildAt(i)) > depth)) i++;
+		into.addChildAt(obj, i);
+	}
+
+	show(f) {
+		for (var i = 0; i < this.tracks.length; i++) {
+			var t = this.tracks[i];
+			if (f < t.keys[0].frame || f > t.until) {
+				if (t.obj) { if (t.obj.parent) t.obj.parent.removeChild(t.obj); this.depths.delete(t.obj); t.obj = null; }
+				continue;
+			}
+			if (!t.obj) {
+				t.obj = t.make();
+				t.shown = {};
+				if (t.name) t.obj.name = t.name;
+				this.insert(t.obj, t.into, t.depth);
+				if (t.obj instanceof Timeline) this.born.push(t.obj);
+			}
+			this.pose(t, f);
+		}
+	}
+
+	pose(t, f) {
+		var k = 0;
+		while (k + 1 < t.keys.length && t.keys[k + 1].frame <= f) k++;
+		var a = t.full[k], b = t.full[k + 1], p = 0;
+		if (a.tween && b) p = ease((f - t.keys[k].frame) / (t.keys[k + 1].frame - t.keys[k].frame), a.ease || 0);
+		var o = t.obj, s = t.shown;
+		var m = matrixOf(a);
+		if (p > 0) m = blendMatrix(m, matrixOf(b), p);
+		if (!s.m || m.some(function (v, i) { return v !== s.m[i]; })) { o.transform.matrix = new Matrix(m[0], m[1], m[2], m[3], m[4], m[5]); s.m = m; }
+		var c = colorOf(a);
+		// a motion tween blends the color too; a shape tween keeps it
+		if (p > 0 && !(a.draw && a.draw.length > 1)) { var cb = colorOf(b); c = c.map(function (v, i) { return v + (cb[i] - v) * p; }); }
+		if (!s.c || c.some(function (v, i) { return v !== s.c[i]; })) { o.transform.colorTransform = new ColorTransform(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]); s.c = c; }
+		if (s.filters !== a.filters) { o.filters = a.filters || []; s.filters = a.filters; }
+		if (s.blendMode !== a.blendMode) { o.blendMode = a.blendMode; s.blendMode = a.blendMode; }
+		if (s.visible !== a.visible) { o.visible = a.visible; s.visible = a.visible; }
+		var dp = a.tween && b ? p : 0;
+		if (a.draw && (s.draw !== a.draw || s.p !== dp)) { o.graphics.clear(); a.draw(o.graphics, dp); s.draw = a.draw; s.p = dp; }
+	}
+}
+
+/** Classic Flash tween easing: -100 (start slow) .. 100 (end slow). */
+function ease(t, amount) {
+	var e = Math.max(-100, Math.min(100, amount)) / 100;
+	if (!e) return t;
+	var curved = e < 0 ? t * t : 1 - (1 - t) * (1 - t);
+	return t + (curved - t) * Math.abs(e);
+}
+function matrixOf(s) {
+	var rx = (s.skewY !== null ? s.skewY : s.rotation) * Math.PI / 180;
+	var ry = (s.skewX !== null ? s.skewX : s.rotation) * Math.PI / 180;
+	return [s.scaleX * Math.cos(rx), s.scaleX * Math.sin(rx), -s.scaleY * Math.sin(ry), s.scaleY * Math.cos(ry), s.x, s.y];
+}
+function colorOf(s) {
+	var c = s.color ? s.color.slice() : [1, 1, 1, 1, 0, 0, 0, 0];
+	c[3] *= s.alpha;
+	return c;
+}
+/** Moves position, scale and angles (the short way round), as Flash's classic tweens do. */
+function blendMatrix(m, n, p) {
+	function parts(m) { return [m[4], m[5], Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]), Math.atan2(m[1], m[0]), Math.atan2(-m[2], m[3])]; }
+	function turn(a, b) { var d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * p; }
+	var a = parts(m), b = parts(n);
+	var x = a[0] + (b[0] - a[0]) * p, y = a[1] + (b[1] - a[1]) * p, sx = a[2] + (b[2] - a[2]) * p, sy = a[3] + (b[3] - a[3]) * p;
+	var rx = turn(a[4], b[4]), ry = turn(a[5], b[5]);
+	return [sx * Math.cos(rx), sx * Math.sin(rx), -sy * Math.sin(ry), sy * Math.cos(ry), x, y];
+}
+/** For shape tweens: a number, or a 0xRRGGBB color, part way from a to b. */
+function mix(a, b, p) { return a + (b - a) * p; }
+function mixColor(a, b, p) {
+	var r = mix(a >> 16 & 255, b >> 16 & 255, p), g = mix(a >> 8 & 255, b >> 8 & 255, p), bl = mix(a & 255, b & 255, p);
+	return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
+}
+/** A picture, loaded the ActionScript way. */
+function picture(src) { var l = new Loader(); l.load(new URLRequest(src)); return l; }
+
+/** Events between scripts and the page: movie.emit('done', data) / movie.on('done', fn). */
+class MovieEvents {
+	constructor() { this.handlers = {}; this.unheard = []; }
+	on(name, fn) {
+		(this.handlers[name] || (this.handlers[name] = [])).push(fn);
+		var self = this;
+		this.unheard = this.unheard.filter(function (e) { if (name !== '*' && e.name !== name) return true; self.call(fn, name, e.name, e.data); return false; });
+		return this;
+	}
+	emit(name, data) {
+		var named = this.handlers[name] || [], any = this.handlers['*'] || [];
+		if (!named.length && !any.length) { this.unheard.push({ name: name, data: data }); return; }
+		var self = this;
+		named.forEach(function (fn) { self.call(fn, name, name, data); });
+		any.forEach(function (fn) { self.call(fn, '*', name, data); });
+	}
+	call(fn, as, name, data) { try { if (as === '*') fn(name, data); else fn(data, name); } catch (e) { console.error(e); } }
+}
+
+/* ---- drawings ---- */
+
+function drawDisc(g) {
+	g.beginGradientFill("radial", [0xfff3b0, 0xffb703], [1, 1], [0, 255], new Matrix(0.041504, 0, 0, 0.041504, 0, 0));
+	g.moveTo(34, 0);
+	g.curveTo(34, 14.08, 24.04, 24.04);
+	g.curveTo(14.08, 34, 0, 34);
+	g.curveTo(-14.08, 34, -24.04, 24.04);
+	g.curveTo(-34, 14.08, -34, 0);
+	g.curveTo(-34, -14.08, -24.04, -24.04);
+	g.curveTo(-14.08, -34, 0, -34);
+	g.curveTo(14.08, -34, 24.04, -24.04);
+	g.curveTo(34, -14.08, 34, 0);
+	g.endFill();
+}
+
+function drawRays(g) {
+	g.beginFill(0xffd166);
+	g.moveTo(0, -62);
+	g.lineTo(7, -44);
+	g.lineTo(-7, -44);
+	g.lineTo(0, -62);
+	g.moveTo(0, 62);
+	g.lineTo(7, 44);
+	g.lineTo(-7, 44);
+	g.lineTo(0, 62);
+	g.moveTo(-62, 0);
+	g.lineTo(-44, 7);
+	g.lineTo(-44, -7);
+	g.lineTo(-62, 0);
+	g.moveTo(62, 0);
+	g.lineTo(44, 7);
+	g.lineTo(44, -7);
+	g.lineTo(62, 0);
+	g.moveTo(44, -44);
+	g.lineTo(36, -26);
+	g.lineTo(26, -36);
+	g.lineTo(44, -44);
+	g.moveTo(-44, 44);
+	g.lineTo(-36, 26);
+	g.lineTo(-26, 36);
+	g.lineTo(-44, 44);
+	g.moveTo(-44, -44);
+	g.lineTo(-26, -36);
+	g.lineTo(-36, -26);
+	g.lineTo(-44, -44);
+	g.moveTo(44, 44);
+	g.lineTo(26, 36);
+	g.lineTo(36, 26);
+	g.lineTo(44, 44);
+	g.endFill();
+}
+
+function drawPuffs(g) {
+	g.beginFill(0xf1f5f9);
+	g.moveTo(-50, 10);
+	g.curveTo(-50, -10, -30, -10);
+	g.curveTo(-25, -30, 0, -28);
+	g.curveTo(20, -40, 35, -18);
+	g.curveTo(55, -18, 55, 2);
+	g.curveTo(55, 18, 38, 18);
+	g.lineTo(-38, 18);
+	g.curveTo(-50, 18, -50, 10);
+	g.endFill();
+}
+
+/** "Sky" turning into its next shape: t goes from 0 to 1 */
+function drawSkyMorph(g, t) {
+	g.beginGradientFill("linear", [mixColor(0x16213e, 0x4cc9f0, t), mixColor(0x533483, 0xffd6a5, t)], [1, 1], [0, 255], new Matrix(0, 0.195313, -0.292969, 0, 240, 160));
+	g.moveTo(0, 0);
+	g.lineTo(480, 0);
+	g.lineTo(480, 320);
+	g.lineTo(0, 320);
+	g.lineTo(0, 0);
+	g.endFill();
+}
+
+function drawSky(g) {
+	g.beginGradientFill("linear", [0x4cc9f0, 0xffd6a5], [1, 1], [0, 255], new Matrix(0, 0.195313, -0.292969, 0, 240, 160));
+	g.moveTo(0, 0);
+	g.lineTo(480, 0);
+	g.lineTo(480, 320);
+	g.lineTo(0, 320);
+	g.lineTo(0, 0);
+	g.endFill();
+}
+
+function drawHills(g) {
+	g.beginFill(0x2d6a4f);
+	g.moveTo(0, 250);
+	g.curveTo(120, 190, 240, 240);
+	g.curveTo(360, 200, 480, 245);
+	g.lineTo(480, 320);
+	g.lineTo(0, 320);
+	g.lineTo(0, 250);
+	g.endFill();
+	g.beginFill(0x1b4332);
+	g.moveTo(0, 280);
+	g.curveTo(160, 240, 300, 275);
+	g.curveTo(400, 255, 480, 280);
+	g.lineTo(480, 320);
+	g.lineTo(0, 320);
+	g.lineTo(0, 280);
+	g.endFill();
+}
+
+/* ---- timelines ---- */
+
+/** Sun: 36 frames */
+class Sun extends Timeline {
+	constructor() {
+		super(36);
+		// layer "Disc"
+		this.place(() => new Shape(), [{ frame: 0, x: 0, y: 0, draw: drawDisc }], { until: 35 });
+		// layer "Rays"
+		this.place(() => new Rays(), [
+			{ frame: 0, x: 0, y: 0, tween: true },
+			{ frame: 12, rotation: 120, tween: true },
+			{ frame: 24, rotation: 240, tween: true },
+			{ frame: 35, rotation: 350 }
+		], { until: 35 });
+		this.ready();
+	}
+}
+
+/** Rays: 1 frame */
+class Rays extends Timeline {
+	constructor() {
+		super(1);
+		// layer "Rays"
+		this.place(() => new Shape(), [{ frame: 0, x: 0, y: 0, draw: drawRays }], { until: 0 });
+		this.ready();
+	}
+}
+
+/** Cloud: 1 frame */
+class Cloud extends Timeline {
+	constructor() {
+		super(1);
+		// layer "Puffs"
+		this.place(() => new Shape(), [{ frame: 0, x: 0, y: 0, draw: drawPuffs }], { until: 0 });
+		this.ready();
+	}
+}
+
+/** the main timeline: 48 frames */
+class Main extends Timeline {
+	constructor() {
+		super(48, {"rise": 0, "day": 47});
+		// layer "Sky"
+		this.place(() => new Shape(), [
+			{ frame: 0, x: 0, y: 0, draw: drawSkyMorph, tween: true, ease: 40 },
+			{ frame: 40, draw: drawSky }
+		], { until: 47 });
+		// layer "Sun"
+		this.place(() => new Sun(), [
+			{ frame: 0, x: 240, y: 300, scaleX: 0.7, scaleY: 0.7, tween: true, ease: 100 },
+			{ frame: 40, y: 115, scaleX: 1, scaleY: 1, tween: true },
+			{ frame: 44, scaleX: 1.12, scaleY: 1.12, tween: true, ease: 50 },
+			{ frame: 47, scaleX: 1, scaleY: 1 }
+		], { until: 47, name: "sun" });
+		// layer "Hills"
+		this.place(() => new Shape(), [{ frame: 0, x: 0, y: 0, draw: drawHills }], { until: 47 });
+		// layer "Cloud"
+		this.place(() => new Cloud(), [
+			{ frame: 0, x: -60, y: 90, alpha: 0.9, tween: true },
+			{ frame: 47, x: 330, y: 80 }
+		], { until: 47, name: "cloud" });
+		// layer "Small cloud"
+		this.place(() => new Cloud(), [
+			{ frame: 12, x: 540, y: 50, scaleX: 0.55, scaleY: 0.55, alpha: 0.7, tween: true },
+			{ frame: 47, x: 120, y: 45 }
+		], { until: 47, name: "smallCloud" });
+		this.script(47, function (stop, play, gotoAndPlay, gotoAndStop, nextFrame, prevFrame) {
+			stop(); movie.emit('day');
+		});
+		this.ready();
+	}
+}
+
+/* ---- start ---- */
+
+var movie = new MovieEvents(); // movie.emit(name, data) in scripts; movie.on(name, fn) for the page
+var root = null;
+
+/** Plays the movie on the stage: set stage.canvas first. */
+function start() {
+	stage.frameRate = 24;
+	stage.color = 0x16213e;
+	root = new Main();
+	stage.addChild(root);
+	root.begin();
+}
+
+window.onload = function () {
+	stage.canvas = document.getElementById('stage');
+	start();
+};
+</script>
+</body>
+</html>

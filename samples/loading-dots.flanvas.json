@@ -1,0 +1,475 @@
+{
+ "format": "flanvas-studio",
+ "formatVersion": 1,
+ "document": {
+  "meta": {
+   "width": 240,
+   "height": 120,
+   "fps": 30,
+   "background": [
+    15,
+    23,
+    42
+   ],
+   "title": "Loading dots"
+  },
+  "chars": {
+   "s62cffq2v": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 129,
+       "g": 140,
+       "b": 248,
+       "a": 1
+      },
+      "d": "M12 0Q12 4.97 8.49 8.49Q4.97 12 0 12Q-4.97 12 -8.49 8.49Q-12 4.97 -12 0Q-12 -4.97 -8.49 -8.49Q-4.97 -12 0 -12Q4.97 -12 8.49 -8.49Q12 -4.97 12 0Z"
+     }
+    ],
+    "bounds": {
+     "x": -12,
+     "y": -12,
+     "width": 24,
+     "height": 24
+    }
+   },
+   "s9j9n3f31": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 96,
+       "g": 165,
+       "b": 250,
+       "a": 1
+      },
+      "d": "M12 0Q12 4.97 8.49 8.49Q4.97 12 0 12Q-4.97 12 -8.49 8.49Q-12 4.97 -12 0Q-12 -4.97 -8.49 -8.49Q-4.97 -12 0 -12Q4.97 -12 8.49 -8.49Q12 -4.97 12 0Z"
+     }
+    ],
+    "bounds": {
+     "x": -12,
+     "y": -12,
+     "width": 24,
+     "height": 24
+    }
+   },
+   "s4x7g4p37": {
+    "type": "shape",
+    "inline": true,
+    "paths": [
+     {
+      "fill": {
+       "type": "solid",
+       "r": 56,
+       "g": 189,
+       "b": 248,
+       "a": 1
+      },
+      "d": "M12 0Q12 4.97 8.49 8.49Q4.97 12 0 12Q-4.97 12 -8.49 8.49Q-12 4.97 -12 0Q-12 -4.97 -8.49 -8.49Q-4.97 -12 0 -12Q4.97 -12 8.49 -8.49Q12 -4.97 12 0Z"
+     }
+    ],
+    "bounds": {
+     "x": -12,
+     "y": -12,
+     "width": 24,
+     "height": 24
+    }
+   }
+  },
+  "timelines": {
+   "main": {
+    "layers": [
+     {
+      "id": "L8ai3ib2t",
+      "name": "Dot 3",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 30,
+      "keyframes": [
+       {
+        "id": "Ki7o7ns2u",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "c": {
+          "id": "c",
+          "char": "s62cffq2v",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           165,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Kt904112w",
+        "frame": 10,
+        "tween": "motion",
+        "ease": 60,
+        "label": "",
+        "script": "",
+        "elements": {
+         "c": {
+          "id": "c",
+          "char": "s62cffq2v",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           165,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Kikdcpk2x",
+        "frame": 19,
+        "tween": "motion",
+        "ease": -60,
+        "label": "",
+        "script": "",
+        "elements": {
+         "c": {
+          "id": "c",
+          "char": "s62cffq2v",
+          "z": 0,
+          "matrix": [
+           1.1,
+           0,
+           0,
+           1.1,
+           165,
+           46
+          ]
+         }
+        }
+       },
+       {
+        "id": "Kkv0spr2y",
+        "frame": 28,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "c": {
+          "id": "c",
+          "char": "s62cffq2v",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           165,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "Lfbtdqy2z",
+      "name": "Dot 2",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 30,
+      "keyframes": [
+       {
+        "id": "Kgzajl630",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "b": {
+          "id": "b",
+          "char": "s9j9n3f31",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           120,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "K0c1kb332",
+        "frame": 5,
+        "tween": "motion",
+        "ease": 60,
+        "label": "",
+        "script": "",
+        "elements": {
+         "b": {
+          "id": "b",
+          "char": "s9j9n3f31",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           120,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Kwfz7h333",
+        "frame": 14,
+        "tween": "motion",
+        "ease": -60,
+        "label": "",
+        "script": "",
+        "elements": {
+         "b": {
+          "id": "b",
+          "char": "s9j9n3f31",
+          "z": 0,
+          "matrix": [
+           1.1,
+           0,
+           0,
+           1.1,
+           120,
+           46
+          ]
+         }
+        }
+       },
+       {
+        "id": "K6ax6fc34",
+        "frame": 23,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "b": {
+          "id": "b",
+          "char": "s9j9n3f31",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           120,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "Lk5p7ql35",
+      "name": "Dot 1",
+      "type": "normal",
+      "visible": true,
+      "locked": false,
+      "frames": 30,
+      "keyframes": [
+       {
+        "id": "Khmqilw36",
+        "frame": 0,
+        "tween": "motion",
+        "ease": 60,
+        "label": "",
+        "script": "",
+        "elements": {
+         "a": {
+          "id": "a",
+          "char": "s4x7g4p37",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           75,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       },
+       {
+        "id": "Ko18yfk38",
+        "frame": 9,
+        "tween": "motion",
+        "ease": -60,
+        "label": "",
+        "script": "",
+        "elements": {
+         "a": {
+          "id": "a",
+          "char": "s4x7g4p37",
+          "z": 0,
+          "matrix": [
+           1.1,
+           0,
+           0,
+           1.1,
+           75,
+           46
+          ]
+         }
+        }
+       },
+       {
+        "id": "K0s70v739",
+        "frame": 18,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {
+         "a": {
+          "id": "a",
+          "char": "s4x7g4p37",
+          "z": 0,
+          "matrix": [
+           0.8,
+           0,
+           0,
+           0.8,
+           75,
+           70
+          ],
+          "cxform": [
+           1,
+           1,
+           1,
+           0.45,
+           0,
+           0,
+           0,
+           0
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "L06838f3a",
+      "name": "Timing",
+      "type": "guide",
+      "visible": true,
+      "locked": false,
+      "frames": 30,
+      "keyframes": [
+       {
+        "id": "Kpqiqmw3b",
+        "frame": 0,
+        "tween": "none",
+        "ease": 0,
+        "label": "",
+        "script": "",
+        "elements": {}
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "format": "flanvas-studio",
+  "formatVersion": 1
+ }
+}
