@@ -9,6 +9,7 @@ import { compile } from './compile.js';
 import { importSwf } from './import-swf.js';
 import { importPage } from './import-page.js';
 import { buildPlayerHtml, RUNTIME_FILES } from './player-html.js';
+import { toCode } from './codegen.js';
 import { SAMPLES } from './samples.js';
 import { TUTORIALS } from './tutorials.js';
 import { normalize } from './normalize.js';
@@ -312,6 +313,8 @@ const MENUS = {
 		['Save a copy to file  (Ctrl+S)', () => saveFile()],
 		['Export HTML page', () => exportHtml()],
 		['Export for apps (iOS, Android, iframe)', () => exportHtml(true)],
+		['Export as code (page)', () => exportCode(false)],
+		['Export as code (.js only)', () => exportCode(true)],
 		['Export Lottie, GIF, video or images…', () => showMedia()],
 		['Export movie JSON (flanvas-swf)', () => exportMovie()],
 		null,
@@ -491,6 +494,27 @@ async function exportHtml(embed = false) {
 	try { out = await buildExport(embed); } catch (e) { toast(e.message); return; }
 	download(out.name, out.html, 'text/html');
 	if (embed) toast('Add this file to your app and show it with FlanvasView (flanvas-ios / flanvas-android). It fills the view and works offline.', 6000);
+}
+/**
+ * The movie as plain Flanvas code (codegen.js): drawing functions, a class per symbol and
+ * keyframes in code, needing only flanvas.js. html is a page with flanvas.js inside.
+ */
+async function buildCodeExport() {
+	const doc = M.toPlain(store.ydoc);
+	if (doc.meta.page) throw new Error('This is already a code-only page: its script in the Actions tab is the code.');
+	const r = await fetch(new URL('src/flanvas.js', FLANVAS)).catch(() => null);
+	if (!r || !r.ok) throw new Error('Could not load flanvas.js to embed');
+	const out = toCode(doc, { flanvasInline: await r.text() });
+	return { name: slug() + '.code.html', jsName: slug() + '.js', html: out.html, code: out.code, warnings: out.warnings, info: out.info };
+}
+async function exportCode(jsOnly) {
+	if (!store.isReady()) return;
+	let out;
+	try { out = await buildCodeExport(); } catch (e) { toast(e.message); return; }
+	if (jsOnly) download(out.jsName, out.code, 'text/javascript');
+	else download(out.name, out.html, 'text/html');
+	toast((jsOnly ? 'Plain Flanvas code: load flanvas.js first, set stage.canvas, then this script. ' : 'A page that plays the movie from plain Flanvas code (no timeline data). ')
+		+ (out.warnings.length ? 'Left out: ' + out.warnings.join(' ') : 'Everything carried over.'), 8000);
 }
 /* --- export GIF, video, PNG sequence, sprite sheet, images (media/export.js) --- */
 
@@ -1078,7 +1102,7 @@ const claudeCommands = {
 		needDoc();
 		return { name: slug() + '.flanvas.json', text: JSON.stringify({ format: M.FORMAT, formatVersion: M.FORMAT_VERSION, document: M.toPlain(store.ydoc) }, null, 1) };
 	},
-	export: ({ kind = 'web' }) => { needDoc(); return buildExport(kind === 'app'); },
+	export: ({ kind = 'web' }) => { needDoc(); return kind === 'code' ? buildCodeExport() : buildExport(kind === 'app'); },
 	export_media: async ({ format = 'gif', options = {} }) => {
 		needDoc();
 		toast('Claude is exporting ' + format.toUpperCase() + '…', 2500);

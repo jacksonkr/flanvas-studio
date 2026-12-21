@@ -122,4 +122,4 @@ File > Export for apps makes one HTML file. In a web page or iframe, `window.fla
 
 ## Exporting without the editor
 
-`node tools/export.mjs animation.flanvas.json out.html [--app]` in a checkout of flanvas-studio (with Flanvas checked out beside it) checks a document and writes a playable HTML file; `node tools/export.mjs animation.flanvas.json out.json [--transparent]` writes Lottie. https://github.com/jacksonkr/flanvas-studio/blob/main/integrate.md shows how to add either to iOS, Android, web, React Native and Flutter projects.
+`node tools/export.mjs animation.flanvas.json out.html [--app]` in a checkout of flanvas-studio (with Flanvas checked out beside it) checks a document and writes a playable HTML file; `node tools/export.mjs animation.flanvas.json out.json [--transparent]` writes Lottie; `node tools/export.mjs animation.flanvas.json out.js --code` writes the animation as plain Flanvas code (a drawing function per shape, a class per symbol, keyframes in code) that needs only flanvas.js. https://github.com/jacksonkr/flanvas-studio/blob/main/integrate.md shows how to add either to iOS, Android, web, React Native and Flutter projects.

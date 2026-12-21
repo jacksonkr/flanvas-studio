@@ -104,7 +104,7 @@ async function openStudio(docId) {
 }
 
 const notConnected = () => 'Flanvas Studio is not connected, so the tools that build, render and export animations can\'t run yet. '
-	+ 'Stop here and ask the user to open ' + studioLink() + ' in Chrome, Edge or Firefox'
+	+ 'Stop here and ask the user to open ' + studioLink() + ' in Chrome, Edge or Brave'
 	+ (NO_OPEN ? ' (or press Connect in Studio\'s "✳ Claude" dialog)' : '')
 	+ ', and to allow it if the browser asks whether the page may reach apps on this device. '
 	+ 'When they say it is open, call open_studio and carry on. Don\'t look for another way to make the animation (such as cloning repositories or writing Lottie by hand): nothing else checks the result. '
@@ -174,7 +174,7 @@ How to work:
 2. Studio opens and connects by itself on the first tool that needs it (open_studio does it explicitly). If it doesn't connect, stop and ask the user to open it, as the error says, then carry on; don't try to make the animation another way.
 3. Make a new animation with new_document. To change the open one, call get_document, then edit_document for targeted changes (it keeps everything else, including the user's own edits) or replace_document to rewrite it. Read the document again before editing if the user may have changed it.
 4. Look at your work: render_frames with a few frames (for example [0, 24, 48]) shows them as one picture. Fix what looks wrong. run_movie plays it with scripts and reports console output and events.
-5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page or (kind "app") a movie for iOS/Android apps and iframes, and export_media writes Lottie JSON (native vector playback in iOS, Android, React Native, Flutter and web apps), an animated GIF, MP4/WebM video, PNG sequence, sprite sheet or still image.
+5. When the user wants files: save_document writes the .flanvas.json, export_html writes a web page, (kind "app") a movie for iOS/Android apps and iframes, or (kind "code") the animation as plain Flanvas code, and export_media writes Lottie JSON (native vector playback in iOS, Android, React Native, Flutter and web apps), an animated GIF, MP4/WebM video, PNG sequence, sprite sheet or still image.
 6. When the animation is for the user's own app or site: read integration_guide, look at the project to see what it is (Xcode, Gradle, package.json, pubspec.yaml), export Lottie straight into the right folder with export_media's path (an absolute path when the project isn't the working folder), add the player package and the code that plays it, and tell the user what you changed. Use frame labels for sections the app plays by name, and say what the export reports as left out.
 Aim for polished results: a considered palette, eased motion, and a layout that uses the whole stage.`
 });
@@ -315,13 +315,17 @@ server.registerTool('save_document', {
 
 server.registerTool('export_html', {
 	title: 'Export HTML',
-	description: 'Exports the open document as one self-contained HTML file that plays offline. kind "web" (default) is a page; "app" fills its view and can be controlled by the host, for iOS and Android apps (FlanvasView from flanvas-ios / flanvas-android) and iframes.',
-	inputSchema: { kind: z.enum(['web', 'app']).optional(), path: z.string().optional().describe('File to write: relative to the working folder or absolute, e.g. straight into the user\'s project') }
+	description: 'Exports the open document as one self-contained HTML file that plays offline. kind "web" (default) is a page; "app" fills its view and can be controlled by the host, for iOS and Android apps (FlanvasView from flanvas-ios / flanvas-android) and iframes; "code" turns the timeline into plain Flanvas code (ActionScript 3 style JavaScript: a drawing function per shape, a class per symbol, each object\'s keyframes in code, frame scripts kept) that needs only flanvas.js, for when the user wants to own and edit the animation as code. With kind "code", a path ending in .js writes the script alone (load flanvas.js first and set stage.canvas); otherwise a page with flanvas.js inside.',
+	inputSchema: { kind: z.enum(['web', 'app', 'code']).optional(), path: z.string().optional().describe('File to write: relative to the working folder or absolute, e.g. straight into the user\'s project') }
 }, tool(async ({ kind = 'web', path: p }) => {
 	const r = await studio('export', { kind }, 60000);
-	const f = filePath(p, '.html', r.name);
+	const jsOnly = kind === 'code' && /\.js$/i.test(p || '');
+	const f = filePath(p, jsOnly ? '.js' : '.html', r.name);
 	fs.mkdirSync(path.dirname(f), { recursive: true });
-	fs.writeFileSync(f, r.html);
+	fs.writeFileSync(f, jsOnly ? r.code : r.html);
+	if (kind === 'code') return text('Wrote ' + f + ' as plain Flanvas code (' + r.info.classes + ' timeline class' + (r.info.classes === 1 ? '' : 'es') + ', ' + r.info.drawings + ' drawing function' + (r.info.drawings === 1 ? '' : 's') + ').'
+		+ (r.warnings.length ? '\nLeft out: ' + r.warnings.join(' ') : '')
+		+ '\nIt no longer needs Studio or the .flanvas.json: edits made in code don\'t go back to the document, so keep the document if the user may want to change the animation in Studio again.');
 	return text('Wrote ' + f + (kind === 'app' ? '\nIn an app: add it to the bundle/assets and show it with FlanvasView; control it with gotoAndPlay, stop, set and on (see github.com/jacksonkr/flanvas-ios and flanvas-android).' : ''));
 }));
 

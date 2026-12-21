@@ -23,6 +23,7 @@ Assistants and agents that work with files can skip the editor: write a `.flanva
 node tools/export.mjs animation.flanvas.json animation.html          # a web page
 node tools/export.mjs animation.flanvas.json animation.app.html --app  # for apps and iframes
 node tools/export.mjs animation.flanvas.json animation.json --transparent  # Lottie, for native apps
+node tools/export.mjs animation.flanvas.json animation.js --code    # plain Flanvas code (see below)
 ```
 
 The format is forgiving where writers tend to slip: shapes can be SVG path data (any SVG path syntax) or primitives (`rect`, `circle`, `ellipse`, `polygon`, `polyline`, `star`), colors any CSS hex, `rgb()` or basic name, and elements take `x`, `y`, `rotation`, `scale` and `alpha` instead of matrices. Mistakes come back as one list saying where each one is (`src/normalize.js`).
@@ -42,6 +43,23 @@ For Claude Desktop, see [mcp/README.md](mcp/README.md). Then ask Claude for an a
 **File › Export Lottie, GIF, video or images › Lottie** converts the movie to Lottie JSON, the vector format that [lottie-ios](https://github.com/airbnb/lottie-ios), [lottie-android](https://github.com/airbnb/lottie-android), lottie-react-native, Flutter's `lottie` and lottie-web play natively. Shapes, gradients, strokes, motion and shape tweens (eases included, exactly), symbols that loop on their own, masks, alpha and images carry over; frame labels become markers so app code can play sections by name. Frame scripts, filters and text from imported SWFs can't, and the export lists anything it left out. The dialog plays the result with lottie-web, which renders as the native players do.
 
 The tests play every sample both ways (the Flanvas player and the exported Lottie) and compare them frame by frame. [integrate.md](integrate.md) shows how to add the file to iOS, Android, web, React Native and Flutter projects, and is what Claude follows through the MCP server.
+
+## From timeline to code
+
+**File › Export as code** turns the timeline into plain Flanvas code, the way Flash's "Copy Motion as ActionScript 3.0" did for one tween, but for the whole movie. Every shape becomes a drawing function (`beginFill`, `moveTo`, `curveTo`, ...), every shape tween a drawing function of `t`, every symbol a class, and each object's motion a short list of keyframes; masks become `mask` sprites and frame scripts keep working (`stop()`, labels, `movie.emit`). The result needs only `flanvas.js`: no timeline data, no player, no Studio. Use it when you want to own the animation as code, to change it by hand, drive it from game logic, or ship it without the editor.
+
+```js
+class Rocket extends Timeline {
+	constructor() {
+		super(1);
+		this.place(() => new Flame(), [{ frame: 0, x: 0, y: 30 }], { until: 0 });
+		this.place(() => new Shape(), [{ frame: 0, x: 0, y: 0, draw: drawBody }], { until: 0 });
+		this.ready();
+	}
+}
+```
+
+The tests play every tutorial and sample both ways (the timeline through the player, and the generated code) and compare what is drawn on every frame.
 
 ## GIF, video and image export
 
